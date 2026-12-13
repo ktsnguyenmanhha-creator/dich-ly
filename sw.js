@@ -1,5 +1,5 @@
 /* Service worker v2: lưu đệm vỏ ứng dụng để chạy ngoại tuyến */
-const CACHE = 'dlkt-v2';
+const CACHE = 'dlkt-v2.1';
 const SHELL = [
   './', './index.html', './css/app.css',
   './js/calendar.js', './js/data.js', './js/analysis.js', './js/auth.js', './js/app.js',
