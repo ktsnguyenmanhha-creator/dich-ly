@@ -1,36 +1,34 @@
 /* =====================================================================
- * ỨNG DỤNG "DỊCH LÝ & KHÍ TRƯỜNG HẰNG NGÀY" — giao diện & trạng thái
+ * DỊCH LÝ & KHÍ TRƯỜNG v2 — GIAO DIỆN LIQUID GLASS + QUẢN TRỊ & FACE ID
  * ===================================================================== */
 (function () {
   'use strict';
-  const L = window.LichPhap, D = window.DichData, A = window.Analysis;
+  const L = window.LichPhap, D = window.DichData, A = window.Analysis, Auth = window.DichAuth;
   const { CAN, CHI, HANH } = L;
-  const STORE = 'dlkt.v1', WKEY = 'dlkt.weather';
+  const WKEY = 'dlkt.weather';
   const VN_TZ = 'Asia/Ho_Chi_Minh';
   const WEEKDAY = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-  const AV_COLORS = ['#4f6d7a', '#b4532a', '#2f7d4f', '#8e44ad', '#1f7a80', '#9a6b1f', '#c0392b'];
+  const AV_COLORS = ['#0f7680', '#d93b4f', '#1d7a4c', '#7c3aed', '#2563eb', '#a66914', '#be185d'];
 
-  /* ---------------- Dữ liệu mặc định ---------------- */
+  /* ---------------- Dữ liệu theo từng tài khoản ---------------- */
   const DEFAULT = {
-    v: 1, theme: 'auto',
-    members: [
-      { id: 'm1', name: 'Chủ hộ', role: 'Chủ hộ', gender: 'M', solar: '1990-01-01', placeholder: true }
-    ],
+    v: 1, theme: 'light',
+    members: [{ id: 'm1', name: 'Chủ hộ', role: 'Chủ hộ', gender: 'M', solar: '1990-01-01', placeholder: true }],
     location: { name: 'TP. Huế', lat: 16.4637, lon: 107.5909 },
     space: { houseDeg: 180, deskDeg: 270, bedroomDir: 7, bedHeadDir: 6, deskPos: 6 },
-    journal: {}, checks: {}, actions: {}, casts: []
+    journal: {}, checks: {}, actions: {}, casts: [], favDays: {}
   };
-  function load() {
+
+  function loadStore() {
+    const key = Auth.getUserStoreKey();
     try {
-      const s = JSON.parse(localStorage.getItem(STORE));
-      if (s && s.v) {
-        return Object.assign(structuredClone(DEFAULT), s);
-      }
+      const s = JSON.parse(localStorage.getItem(key));
+      if (s && s.v) return Object.assign(structuredClone(DEFAULT), s);
     } catch (e) { /* bỏ qua */ }
     return structuredClone(DEFAULT);
   }
-  let S = load();
-  const save = () => localStorage.setItem(STORE, JSON.stringify(S));
+  let S = loadStore();
+  const save = () => localStorage.setItem(Auth.getUserStoreKey(), JSON.stringify(S));
   let W = null;
   try { W = JSON.parse(localStorage.getItem(WKEY)); } catch (e) { W = null; }
 
@@ -47,12 +45,59 @@
   function shiftISO(iso, days) { const [y, m, d] = parseISO(iso); const [dd, mm, yy] = L.jdToDate(L.jdFromDate(d, m, y) + days); return toISO(yy, mm, dd); }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hash = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
-  const firstName = n => n.trim().split(/\s+/).slice(-1)[0];
-  const scoreClass = s => s >= 75 ? 'good' : s >= 55 ? 'info' : s >= 40 ? 'mid' : 'bad';
+  const firstName = n => String(n || 'U').trim().split(/\s+/).slice(-1)[0] || 'U';
   const scoreColor = s => s >= 75 ? 'var(--good)' : s >= 55 ? 'var(--accent)' : s >= 40 ? 'var(--mid)' : 'var(--bad)';
   const scoreWord = s => s >= 80 ? 'Rất vượng' : s >= 68 ? 'Thuận' : s >= 55 ? 'Bình ổn' : s >= 40 ? 'Cần điều hòa' : 'Suy – nên thủ';
-  function toast(msg) { const t = document.createElement('div'); t.className = 'toast glass'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2700); }
   const rand = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast glass';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2700);
+  }
+
+  /* 04/10 Particle Burst */
+  function spawnBurst(el, color = '#ff385c') {
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const colors = [color, '#f59e0b', '#10b981', '#ff637d'];
+    for (let i = 0; i < 8; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'burst-dot';
+      const ang = (Math.PI * 2 * i) / 8 + (Math.random() * 0.3);
+      const dist = 24 + Math.random() * 18;
+      dot.style.left = cx + 'px';
+      dot.style.top = cy + 'px';
+      dot.style.background = colors[i % colors.length];
+      dot.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+      dot.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(1) + 'px');
+      document.body.appendChild(dot);
+      setTimeout(() => dot.remove(), 600);
+    }
+  }
+
+  /* 06/10 Stateful Morphing Button (Reserve -> Booked) */
+  async function morphBtn(btn, task, doneText = 'Hoàn tất') {
+    if (!btn) return task();
+    const orig = btn.innerHTML;
+    btn.classList.add('is-loading');
+    btn.innerHTML = '<span class="spin-ring"></span>';
+    try {
+      const res = await task();
+      btn.classList.remove('is-loading');
+      btn.classList.add('is-done');
+      btn.innerHTML = `${icon('check')} ${esc(doneText)}`;
+      setTimeout(() => { btn.classList.remove('is-done'); btn.innerHTML = orig; }, 1400);
+      return res;
+    } catch (err) {
+      btn.classList.remove('is-loading');
+      btn.innerHTML = orig;
+      throw err;
+    }
+  }
 
   const ICONS = {
     today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
@@ -60,10 +105,17 @@
     cast: '<path d="M4 4h16M4 8h6.5M13.5 8H20M4 12h16M4 16h6.5M13.5 16H20M4 20h16"/>',
     fengshui: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
     journal: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    admin: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    faceid: '<path d="M7 3H5a2 2 0 0 0-2 2v2m14-4h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2m14 4h2a2 2 0 0 0 2-2v-2"/><path d="M9 10v1m6-1v1m-3-1v3h-1"/><path d="M9.5 15.5a4 4 0 0 0 5 0"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    arrowR: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
-    auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
+    auto: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
@@ -78,12 +130,20 @@
     light: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
     wind: '<path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2"/>',
     desk: '<rect x="2" y="4" width="20" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
-    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>'
   };
   const icon = (n, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${ICONS[n] || ''}</svg>`;
 
   /* ---------------- Trạng thái giao diện ---------------- */
-  const UI = { tab: 'today', date: todayISO(), calMonth: null, castMode: 'time', question: '', numA: '', numB: '', coins: [], lastCoins: null, cast: null, northUp: false, actGroup: 'light', viewCast: null };
+  const UI = {
+    tab: 'today', date: todayISO(), calMonth: null, castMode: 'time',
+    question: '', numA: '', numB: '', coins: [], lastCoins: null,
+    cast: null, northUp: false, actGroup: 'light', viewCast: null,
+    searchOpen: false, searchQuery: '', searchFilter: 'all',
+    bioAvailable: false, lockImportOpen: false
+  };
   let membersCache = null;
   const members = () => membersCache || (membersCache = S.members.map(A.computeMember));
   const invalidate = () => { membersCache = null; };
@@ -118,21 +178,91 @@
         <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--hair)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${arc} ${C}"/>
         <circle cx="70" cy="70" r="${r}" fill="none" stroke="${scoreColor(score)}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${val} ${C}" style="transition:stroke-dasharray .8s"/>
       </g>
-      <text x="70" y="74" text-anchor="middle" font-size="32" font-weight="750" fill="var(--text)">${score}</text>
+      <text x="70" y="74" text-anchor="middle" font-size="32" font-weight="800" fill="var(--text)">${score}</text>
       <text x="70" y="94" text-anchor="middle" font-size="11" fill="var(--text-3)">${scoreWord(score)}</text>
-    </svg><div class="g-name">${esc(name)}</div><div class="g-sub">${sub || ''}</div></div>`;
+    </svg><div class="g-name priv">${esc(name)}</div><div class="g-sub">${sub || ''}</div></div>`;
   }
   const alertBox = (lv, html) => `<div class="alert ${lv}">${icon(lv === 'good' ? 'check' : lv === 'info' || lv === 'low' ? 'info' : 'alert')}<div>${html}</div></div>`;
   const themeIcon = () => S.theme === 'dark' ? 'moon' : S.theme === 'light' ? 'sun' : 'auto';
-  const themeName = () => ({ auto: 'Tự động theo giờ', light: 'Sáng', dark: 'Tối' })[S.theme];
+  const themeName = () => ({ auto: 'Tự động theo giờ', light: 'Sáng (Pastel Glass)', dark: 'Tối' })[S.theme];
+
+  /* 09/10 Floating 3D Sky Lantern SVG (chạm để bật/tắt Privacy Blur) */
+  function lanternSVG() {
+    return `<button class="sky-lantern" id="skyLantern" data-act="togglePrivacy" title="Chạm để bật/tắt Chế độ Riêng tư (ẩn tên & nhật ký)">
+      <svg viewBox="0 0 44 48" width="40" height="44" aria-hidden="true">
+        <defs>
+          <radialGradient id="lanG" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fff4f6"/>
+            <stop offset="55%" stop-color="#ff385c"/>
+            <stop offset="100%" stop-color="#9e1c34"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="22" cy="19" rx="14" ry="15" fill="url(#lanG)"/>
+        <path d="M22 4c-5 4-5 26 0 30M22 4c5 4 5 26 0 30" fill="none" stroke="rgba(255,255,255,.72)" stroke-width="2.2"/>
+        <ellipse cx="22" cy="34.5" rx="6" ry="2.2" fill="#8c5a1a"/>
+        <rect x="18" y="37" width="8" height="6" rx="2" fill="#b4782c"/>
+      </svg>
+    </button>`;
+  }
+
+  /* Header Glass chung + Search Pill + 02/10 Liquid Category Strip */
+  function topShell() {
+    const u = Auth.currentUser();
+    const initial = firstName(u ? u.displayName : 'Q')[0].toUpperCase();
+    const needsSetup = !Auth.state.initialized || !u.faceIdCredId;
+    const tabs = [
+      ['today', 'Hôm Nay', 'today'],
+      ['family', 'Gia Đạo', 'family'],
+      ['cast', 'Gieo Quẻ', 'cast'],
+      ['fengshui', 'Phong Thủy', 'fengshui'],
+      ['journal', 'Nhật Ký', 'journal'],
+      ['admin', 'Quản Trị', 'admin']
+    ];
+    return `<header class="top-shell">
+      <div class="top-row">
+        <div class="mob-brand">
+          <div class="brand-logo" style="width:36px;height:36px;border-radius:12px">
+            <svg class="logo-draw" style="width:22px;height:22px" viewBox="0 0 40 40" fill="none">
+              <circle class="draw-p" cx="20" cy="20" r="16" stroke="currentColor" stroke-width="2.3"/>
+              <path class="draw-p d2" d="M20 4a8 8 0 0 1 0 16a8 8 0 0 0 0 16" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+              <circle class="draw-dot" cx="20" cy="12" r="2.4" fill="currentColor"/>
+              <circle class="draw-dot d2" cx="20" cy="28" r="2.4" fill="currentColor"/>
+            </svg>
+          </div>
+          <div><div class="brand-name" style="font-size:14.5px">Dịch Lý</div><div class="xs">${Auth.state.privacyMode ? 'Đang ẩn riêng tư' : esc(S.location.name)}</div></div>
+        </div>
+        <div style="flex:1"></div>
+        ${lanternSVG()}
+        <button class="btn icon sm" data-act="theme" title="Giao diện: ${themeName()}">${icon(themeIcon())}</button>
+        <button class="user-pill" data-tab="admin" title="Quản trị ứng dụng, mật khẩu & Face ID">
+          <span class="av-sm">${esc(initial)}</span>
+          <span class="small priv" style="font-weight:650;padding-right:4px">${esc(firstName(u ? u.displayName : 'Admin'))}</span>
+          ${needsSetup ? '<span class="dot-badge" title="Chưa bật bảo mật / Face ID"></span>' : ''}
+        </button>
+      </div>
+      <button class="search-pill" data-act="openSearch">
+        ${icon('search', 'width="18" style="color:var(--text-2)"')}
+        <div class="sp-text">
+          <div class="sp-title">Tìm ngày tốt, quẻ, nhật ký…</div>
+          <div class="sp-sub">Âm lịch · Sổ quẻ (${S.casts.length}) · Nhật ký (${Object.keys(S.journal).length}) · Ctrl+K</div>
+        </div>
+        <span class="sp-go">${icon('arrowR', 'width="16"')}</span>
+      </button>
+      <div class="liquid-strip" id="liquidStrip">
+        ${tabs.map(([k, lbl, ic]) => `<button class="cat-tile ${UI.tab === k ? 'active' : ''}" data-tab="${k}">${icon(ic)}<span>${lbl}</span></button>`).join('')}
+        <div class="liquid-bar" id="liquidBar"></div>
+      </div>
+    </header>`;
+  }
+
   function pageHead(title, right = '') {
-    return `<div class="page-title"><h1>${title}</h1><div class="row">${right}<button class="btn icon" data-act="theme" title="Giao diện: ${themeName()}">${icon(themeIcon())}</button></div></div>`;
+    return `${topShell()}<div class="page-title"><h1>${title}</h1><div class="row">${right}</div></div>`;
   }
   function dateNav() {
     const isToday = UI.date === todayISO();
-    return `<button class="btn icon" data-act="day" data-d="-1" aria-label="Ngày trước">${icon('left')}</button>
-      <input type="date" class="input" style="width:auto" value="${UI.date}" data-bind="date">
-      <button class="btn icon" data-act="day" data-d="1" aria-label="Ngày sau">${icon('right')}</button>
+    return `<button class="btn icon sm" data-act="day" data-d="-1" aria-label="Ngày trước">${icon('left')}</button>
+      <input type="date" class="input" style="width:auto;padding:7px 10px" value="${UI.date}" data-bind="date">
+      <button class="btn icon sm" data-act="day" data-d="1" aria-label="Ngày sau">${icon('right')}</button>
       ${isToday ? '' : '<button class="btn sm primary" data-act="today">Hôm nay</button>'}`;
   }
   function relChip(dayChi, mem) {
@@ -150,6 +280,47 @@
     return { y, m, d, isToday, day, wx, rep: A.dailyReport(day, members(), wx) };
   }
 
+  /* 10/10 Parallax 14 ngày tới — Chọn ngày cát */
+  function upcomingAuspiciousStrip() {
+    const chu = members()[0];
+    const base = todayISO();
+    const hanhCls = ['g-kim', 'g-moc', 'g-thuy', 'g-hoa', 'g-tho'];
+    const items = [];
+    for (let i = 0; i < 14; i++) {
+      const iso = shiftISO(base, i);
+      const [yy, mm, dd] = parseISO(iso);
+      const { day, score } = A.quickScore(dd, mm, yy, chu);
+      if (score >= 66 || day.thanTruc.hoangDao) {
+        items.push({ iso, dd, mm, day, score, cls: hanhCls[day.day.napAmHanh] || 'g-thuy' });
+      }
+    }
+    const top = items.sort((a, b) => b.score - a.score).slice(0, 7);
+    if (!top.length) return '';
+    return `<section class="fade-in" style="margin-bottom:16px">
+      <div class="nearby-head">
+        <h2>Ngày Cát 14 Ngày Tới ✨</h2>
+        <span class="chip">${top.length} ngày thuận</span>
+      </div>
+      <div class="parallax-track" id="parallaxTrack">
+        ${top.map(it => `<div class="p-card ${it.cls}" data-act="pick" data-iso="${it.iso}">
+          <div class="p-bg"></div>
+          <div class="row" style="justify-content:space-between;gap:4px">
+            <span class="cf-badge" style="font-size:10.5px">${it.day.thanTruc.hoangDao ? 'Hoàng đạo' : 'Điểm cao'}</span>
+            <span style="font-size:12px;font-weight:750">${it.score}đ</span>
+          </div>
+          <div>
+            <div class="p-date">${pad(it.dd)}/${pad(it.mm)}</div>
+            <div style="font-size:11.5px;opacity:.9">ÂL ${it.day.lunar.day}/${it.day.lunar.month} · ${it.day.day.name}</div>
+            <div class="row" style="justify-content:space-between;margin-top:6px">
+              <span style="font-size:11px;opacity:.85">Trực ${it.day.kien.name}</span>
+              <span class="p-go">${icon('arrowR', 'width="14"')}</span>
+            </div>
+          </div>
+        </div>`).join('')}
+      </div>
+    </section>`;
+  }
+
   /* =================== TAB 1: HÔM NAY =================== */
   function renderToday() {
     const { y, m, d, isToday, day, wx, rep } = dayContext(UI.date);
@@ -162,10 +333,52 @@
     const hz = isToday ? vnNow().h : null;
     const curHourChi = hz != null ? L.hourChiFromHour(hz) : -1;
     const chu = rep.scored[0], vo = rep.scored[1];
+    const isFav = !!(S.favDays && S.favDays[UI.date]);
 
-    let html = pageHead('Hôm Nay', dateNav());
-    if (S.members.length === 1 && S.members[0].placeholder) html += `<section class="glass card fade-in">${alertBox('info', '<b>Đang dùng hồ sơ mẫu.</b> Dữ liệu gia đình chỉ lưu trên thiết bị này, không gửi đi đâu. Hãy nhập hồ sơ: <button class="btn sm primary" data-tab="family">Nhập tay ở Gia Đạo</button> hoặc <button class="btn sm" data-tab="journal">Nhập file JSON ở Nhật Ký</button>')}</section>`;
-    // Hero
+    let html = pageHead('Hôm Nay', dateNav() + `<button class="btn sm" data-act="copySummary">${icon('copy')} Chia sẻ</button>`);
+    if (S.members.length === 1 && S.members[0].placeholder) {
+      html += `<section class="glass card fade-in">${alertBox('info', '<b>Đang dùng hồ sơ mẫu.</b> Dữ liệu gia đình lưu cục bộ trên máy. Hãy nhập hồ sơ: <button class="btn sm primary" data-tab="family">Nhập ở Gia Đạo</button> hoặc <button class="btn sm" data-tab="admin">Bật khóa Face ID</button>')}</section>`;
+    }
+
+    // 03/10 3D Cover Flow Highlights
+    html += `<section class="cf-wrap fade-in"><div class="cf-track" id="cfTrack">
+      <div class="cf-card c1">
+        <div class="cf-top">
+          <span class="cf-badge">${day.thanTruc.hoangDao ? 'Hoàng Đạo · ' + day.thanTruc.name : 'Hắc Đạo · ' + day.thanTruc.name}</span>
+          <button class="burst-btn ${isFav ? 'on' : ''}" data-act="favDay" title="Đánh dấu ngày đáng nhớ">${icon('heart')}</button>
+        </div>
+        <div class="cf-bot">
+          <div><div class="cf-val">${chu.score}<span style="font-size:15px;opacity:.8">/100</span></div><div class="cf-sub priv">Khí trường ${esc(firstName(chu.m.name))} · ${scoreWord(chu.score)}</div></div>
+          <button class="cf-pill" data-tab="journal">Ghi ký<span class="go">${icon('arrowR', 'width="13"')}</span></button>
+        </div>
+      </div>
+      <div class="cf-card c2">
+        <div class="cf-top"><span class="cf-badge">Âm Lịch · ${day.day.name}</span><span class="cf-badge">Trực ${day.kien.name}</span></div>
+        <div class="cf-bot">
+          <div><div class="cf-val">${pad(lu.day)}/${pad(lu.month)}</div><div class="cf-sub">Tiết ${day.tietKhi.name} · ${day.day.napAm}</div></div>
+          <button class="cf-pill" data-tab="cast">Gieo quẻ<span class="go">${icon('arrowR', 'width="13"')}</span></button>
+        </div>
+      </div>
+      <div class="cf-card c3">
+        <div class="cf-top"><span class="cf-badge">Hòa Khí Gia Đạo</span><span class="cf-badge">${mem.length} người</span></div>
+        <div class="cf-bot">
+          <div><div class="cf-val">${rep.family}<span style="font-size:15px;opacity:.8">/100</span></div><div class="cf-sub">Lục diệu ${day.lucDieu.name}</div></div>
+          <button class="cf-pill" data-tab="family">Chi tiết<span class="go">${icon('arrowR', 'width="13"')}</span></button>
+        </div>
+      </div>
+      <div class="cf-card c4">
+        <div class="cf-top"><span class="cf-badge">Vi Khí Hậu</span><span class="cf-badge">${esc(S.location.name)}</span></div>
+        <div class="cf-bot">
+          <div><div class="cf-val">${wx ? Math.round(wx.tMax) + '°C' : '—'}</div><div class="cf-sub">${wx ? esc(wx.desc) : 'Chạm để cập nhật'}</div></div>
+          <button class="cf-pill" data-act="wx">Cập nhật<span class="go">${icon('refresh', 'width="13"')}</span></button>
+        </div>
+      </div>
+    </div></section>`;
+
+    // 10/10 Parallax Upcoming Auspicious Days
+    html += upcomingAuspiciousStrip();
+
+    // Hero Tứ Trụ
     html += `<section class="glass card fade-in"><div class="hero"><div>
       <div class="muted">${WEEKDAY[day.solar.weekday]}${isToday ? ' · hôm nay' : ''}</div>
       <div class="hero-date">${pad(d)}/${pad(m)}</div>
@@ -189,26 +402,26 @@
     </section>`;
 
     // 1. Chỉ số
-    html += `<section class="glass card fade-in"><h2><span class="num">1</span>Chỉ số Khí Trường & Năng Lượng Tổng Quan</h2>
+    html += `<section class="glass card fade-in"><h2><span class="num">1</span>Chỉ số Khí Trường &amp; Năng Lượng Tổng Quan</h2>
       <div class="gauges">
         ${gauge(chu.score, firstName(chu.m.name), `${chu.m.canChi} · ${chu.thapThan}`)}
         ${vo ? gauge(vo.score, firstName(vo.m.name), `${vo.m.canChi} · ${vo.thapThan}`) : ''}
         ${gauge(rep.family, 'Hòa khí Gia đạo', `Lục diệu ${day.lucDieu.name}`)}
       </div>
-      ${rep.scored.length > 2 ? '<div class="grid g3" style="margin-top:14px">' + rep.scored.slice(2).map(k => `<div><div class="row" style="justify-content:space-between"><span class="small"><b>${esc(firstName(k.m.name))}</b> <span class="xs">${k.m.canChi}</span></span><span class="small">${k.score}</span></div><div class="bar"><i style="width:${k.score}%;background:${scoreColor(k.score)}"></i></div></div>`).join('') + '</div>' : ''}
+      ${rep.scored.length > 2 ? '<div class="grid g3" style="margin-top:14px">' + rep.scored.slice(2).map(k => `<div><div class="row" style="justify-content:space-between"><span class="small priv"><b>${esc(firstName(k.m.name))}</b> <span class="xs">${k.m.canChi}</span></span><span class="small">${k.score}</span></div><div class="bar"><i style="width:${k.score}%;background:${scoreColor(k.score)}"></i></div></div>`).join('') + '</div>' : ''}
       <details><summary>Xem căn cứ tính điểm của ${esc(firstName(chu.m.name))}</summary>${chu.factors.map(f => `<div class="factor"><span>${esc(f.t)}</span><span class="v ${f.v >= 0 ? 'p' : 'n'}">${f.v >= 0 ? '+' : ''}${f.v}</span></div>`).join('')}<div class="xs" style="margin-top:6px">Điểm gốc 60, giới hạn 5–98. Đối chiếu độ chính xác tại tab Nhật Ký.</div></details>
     </section>`;
 
     // 2 & 3
     html += `<div class="grid g2">
-      <section class="glass card fade-in"><h2><span class="num">2</span>Trạng Thái & Tinh Thần</h2><ul class="list">${rep.mind.map(t => `<li><span class="dot"></span><div>${t}</div></li>`).join('')}</ul>
+      <section class="glass card fade-in"><h2><span class="num">2</span>Trạng Thái &amp; Tinh Thần</h2><ul class="list">${rep.mind.map(t => `<li><span class="dot"></span><div>${t}</div></li>`).join('')}</ul>
       ${chu.weatherNotes.length ? '<div class="xs" style="margin-top:8px">' + chu.weatherNotes.map(esc).join(' ') + '</div>' : ''}</section>
-      <section class="glass card fade-in"><h2><span class="num">3</span>Năng Lượng & Nhịp Sinh Học</h2>
+      <section class="glass card fade-in"><h2><span class="num">3</span>Năng Lượng &amp; Nhịp Sinh Học</h2>
       <div class="chips" style="margin-bottom:8px"><span class="chip ${rep.mode.k === 'sau' ? 'good' : rep.mode.k === 'thu' ? 'mid' : 'info'}">${rep.mode.t}</span></div>
       <ul class="list">${rep.energy.map(t => `<li><span class="dot"></span><div>${t}</div></li>`).join('')}</ul></section></div>`;
 
     // 4
-    html += `<section class="glass card fade-in"><h2><span class="num">4</span>Điểm Sáng & Điểm Trũng</h2><div class="grid g2">
+    html += `<section class="glass card fade-in"><h2><span class="num">4</span>Điểm Sáng &amp; Điểm Trũng</h2><div class="grid g2">
       <div><h3 style="margin-top:0;color:var(--good)">☀ Điểm sáng – niềm vui</h3><ul class="list bright">${rep.bright.map(t => `<li><span class="dot"></span><div>${esc(t)}</div></li>`).join('')}</ul></div>
       <div><h3 style="margin-top:0;color:var(--mid)">☁ Điểm trũng – khúc mắc cần hóa giải</h3><ul class="list dark">${rep.dark.map(t => `<li><span class="dot"></span><div>${esc(t)}</div></li>`).join('')}</ul></div>
     </div></section>`;
@@ -223,10 +436,8 @@
       <section class="glass card fade-in"><h2><span class="num">6</span>Việc Cần Tránh</h2><ul class="list avoid">${rep.avoid.map(t => `<li><span class="dot"></span><div>${esc(t)}</div></li>`).join('')}</ul></section>
     </div>`;
 
-    // Thời tiết
     html += weatherCard(wx, isToday);
 
-    // Lịch pháp chi tiết + giờ
     html += `<div class="grid g2"><section class="glass card fade-in"><h2>${icon('sparkle', 'width="18"')} Lịch Pháp Chi Tiết</h2><dl class="kv">
       <dt>Âm lịch</dt><dd>${lu.day}/${lu.month}${lu.leap ? ' (nhuận)' : ''}/${lu.year} – ${day.year.name} (${day.year.conGiap})</dd>
       <dt>Tiết khí</dt><dd>${day.tietKhi.name} (KĐMT ${day.tietKhi.longitude.toFixed(1)}°) → ${day.nextTerm.name} còn ${day.nextTerm.daysLeft + 1} ngày</dd>
@@ -239,7 +450,7 @@
       <dt>Xuất hành</dt><dd>Hỷ Thần: ${day.hyThan} · Tài Thần: ${day.taiThan}</dd>
     </dl></section>
     <section class="glass card fade-in"><h2>${icon('clock', 'width="18"')} 12 Khung Giờ Trong Ngày</h2><div class="table-wrap"><table class="t">
-      <tr><th>Giờ</th><th>Can Chi</th><th>Thần</th>${mem.slice(0, 2).map(x => `<th>${esc(firstName(x.name))} (${CHI[x.yearChi]})</th>`).join('')}</tr>
+      <tr><th>Giờ</th><th>Can Chi</th><th>Thần</th>${mem.slice(0, 2).map(x => `<th class="priv">${esc(firstName(x.name))} (${CHI[x.yearChi]})</th>`).join('')}</tr>
       ${day.hours.map(h => `<tr class="${h.hoangDao ? 'hd' : ''} ${h.chi === curHourChi ? 'now' : ''}"><td><b>${CHI[h.chi]}</b> <span class="xs">${h.range}</span></td><td>${h.name}</td><td><span class="chip ${h.hoangDao ? 'good' : ''}">${h.star}</span></td>${mem.slice(0, 2).map(x => `<td>${relChip(h.chi, x)}</td>`).join('')}</tr>`).join('')}
     </table></div><div class="xs" style="margin-top:6px">Vạch xanh: giờ Hoàng đạo. Hàng tô màu: giờ hiện tại.</div></section></div>`;
 
@@ -253,7 +464,7 @@
     let body;
     if (wx) {
       body = `<div class="row" style="gap:18px;margin-bottom:10px">
-        ${cur ? `<div><div style="font-size:34px;font-weight:750">${Math.round(cur.temperature_2m)}°C</div><div class="xs">Hiện tại · cảm nhận ${Math.round(cur.apparent_temperature)}°C · ẩm ${cur.relative_humidity_2m}%</div></div>` : ''}
+        ${cur ? `<div><div style="font-size:34px;font-weight:800">${Math.round(cur.temperature_2m)}°C</div><div class="xs">Hiện tại · cảm nhận ${Math.round(cur.apparent_temperature)}°C · ẩm ${cur.relative_humidity_2m}%</div></div>` : ''}
         <div class="chips"><span class="chip">${wx.desc}</span><span class="chip">${Math.round(wx.tMin)}–${Math.round(wx.tMax)}°C</span>
         ${wx.humMean != null ? `<span class="chip">Ẩm TB ${wx.humMean}%</span>` : ''}<span class="chip">Mưa ${wx.rain ?? 0} mm${wx.rainProb != null ? ` (${wx.rainProb}%)` : ''}</span>${wx.uv != null ? `<span class="chip">UV ${Math.round(wx.uv)}</span>` : ''}</div></div>
         ${wx.khi.map(k => alertBox(k.lv === 'low' ? 'good' : k.lv, `<b>${k.n}</b>: ${k.t}`)).join('')}`;
@@ -269,7 +480,7 @@
     const [sy, sm] = parseISO(UI.date);
     const cm = UI.calMonth || { y: sy, m: sm };
     const first = L.jdFromDate(1, cm.m, cm.y);
-    const wdFirst = (new Date(cm.y, cm.m - 1, 1).getDay() + 6) % 7; // Thứ Hai đầu tuần
+    const wdFirst = (new Date(cm.y, cm.m - 1, 1).getDay() + 6) % 7;
     const start = first - wdFirst;
     const chu = members()[0];
     const today = todayISO();
@@ -286,7 +497,7 @@
     return `<section class="glass card fade-in"><h2>Lịch Tháng ${cm.m}/${cm.y}<span style="margin-left:auto"></span>
       <button class="btn icon sm" data-act="cal" data-d="-1">${icon('left')}</button><button class="btn icon sm" data-act="cal" data-d="1">${icon('right')}</button></h2>
       <div class="cal">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
-      <div class="xs" style="margin-top:8px">Chấm màu cạnh ngày âm: chỉ số khí trường của ${esc(firstName(chu.name))} (xanh lá = vượng, đỏ = suy). Chấm xanh góc trái: ngày Hoàng đạo. Số nhỏ: ngày âm lịch.</div></section>`;
+      <div class="xs" style="margin-top:8px">Chấm màu cạnh ngày âm: chỉ số khí trường của <span class="priv">${esc(firstName(chu.name))}</span>. Chấm xanh góc trái: ngày Hoàng đạo.</div></section>`;
   }
 
   function converterCard() {
@@ -300,20 +511,20 @@
 
   /* =================== TAB 2: GIA ĐẠO =================== */
   function renderFamily() {
-    const { day, wx, rep } = dayContext(UI.date);
+    const { day, rep } = dayContext(UI.date);
     document.body.dataset.hanh = HANH[day.day.napAmHanh];
     const mem = members();
     let html = pageHead('Gia Đạo', dateNav());
-    html += `<section class="glass card fade-in"><div class="row" style="justify-content:space-between"><div><div class="muted small">Ngày ${day.day.name} · ${day.day.napAm} · Trực ${day.kien.name}</div><div style="font-size:20px;font-weight:700">Hòa khí gia đạo: ${rep.family}/100 – ${scoreWord(rep.family)}</div></div>${gauge(rep.family, '', '', 110)}</div></section>`;
+    html += `<section class="glass card fade-in"><div class="row" style="justify-content:space-between"><div><div class="muted small">Ngày ${day.day.name} · ${day.day.napAm} · Trực ${day.kien.name}</div><div style="font-size:20px;font-weight:750">Hòa khí gia đạo: ${rep.family}/100 – ${scoreWord(rep.family)}</div></div>${gauge(rep.family, '', '', 110)}</div></section>`;
     html += '<div class="grid g2">';
     rep.scored.forEach((x, i) => {
-      const m = x.m, bt = A.batTrachFor(m.cung);
+      const m = x.m;
       const goodDirs = D.BAT_TRACH[m.cung].slice(0, 4).map((di, k) => `${D.BAT_TRACH_SAO[k].n}: ${D.DIRS8[di]}`);
       html += `<section class="glass card fade-in"><div class="member-head"><div class="avatar" style="background:${AV_COLORS[i % AV_COLORS.length]}">${esc(firstName(m.name)[0])}</div>
-        <div style="flex:1"><div style="font-weight:700">${esc(m.name)}</div><div class="xs">${esc(m.role || '')} · ${m.solar.split('-').reverse().join('/')} (ÂL ${m.lunar.day}/${m.lunar.month}/${m.lunar.year})</div></div>
-        <div style="text-align:right"><div style="font-size:26px;font-weight:750;color:${scoreColor(x.score)}">${x.score}</div><div class="xs">${scoreWord(x.score)}</div></div></div>
+        <div style="flex:1"><div class="priv" style="font-weight:700">${esc(m.name)}</div><div class="xs priv">${esc(m.role || '')} · ${m.solar.split('-').reverse().join('/')} (ÂL ${m.lunar.day}/${m.lunar.month}/${m.lunar.year})</div></div>
+        <div style="text-align:right"><div style="font-size:26px;font-weight:800;color:${scoreColor(x.score)}">${x.score}</div><div class="xs">${scoreWord(x.score)}</div></div></div>
         <div class="chips" style="margin:12px 0 8px"><span class="chip">${m.canChi}</span><span class="chip">${m.napAm}</span><span class="chip">Nhật chủ ${CAN[m.dayMaster]} (${HANH[L.CAN_HANH[m.dayMaster]]})</span><span class="chip">Cung ${m.cung} – ${m.menh}</span></div>
-        ${m.cungMismatch ? alertBox('mid', `Hồ sơ ghi cung <b>${m.cung}</b>, nhưng theo công thức Lạc Thư (${m.gender === 'F' ? 'nữ' : 'nam'}, năm ÂL ${m.lunar.year}) cung phi là <b>${m.cungCalc}</b>. <button class="btn sm" data-act="fixCung" data-i="${i}">Dùng ${m.cungCalc}</button>`) : ''}
+        ${m.cungMismatch ? alertBox('mid', `Hồ sơ ghi cung <b>${m.cung}</b>, nhưng theo Lạc Thư (${m.gender === 'F' ? 'nữ' : 'nam'}, năm ÂL ${m.lunar.year}) cung phi là <b>${m.cungCalc}</b>. <button class="btn sm" data-act="fixCung" data-i="${i}">Dùng ${m.cungCalc}</button>`) : ''}
         <div class="small"><b>Hôm nay:</b> ${x.chiRel.length ? x.chiRel.map(r => `<span class="chip ${r.s > 0 ? 'good' : 'bad'}">${r.n}</span>`).join(' ') : '<span class="chip">Không xung hợp</span>'} <span class="chip info">${x.thapThan}</span></div>
         <p class="small muted" style="margin:8px 0">${A.THAP_THAN[x.thapThan].w} <i>${A.THAP_THAN[x.thapThan].r}</i></p>
         <div class="xs">Hướng tốt (Bát Trạch): ${goodDirs.join(' · ')}</div>
@@ -322,25 +533,23 @@
     });
     html += '</div>';
 
-    // Ma trận tương tác tuổi
-    let matrix = '<tr><th></th>' + mem.map(m => `<th>${esc(firstName(m.name))}<br><span class="xs">${CHI[m.yearChi]}</span></th>`).join('') + '</tr>';
+    let matrix = '<tr><th></th>' + mem.map(m => `<th class="priv">${esc(firstName(m.name))}<br><span class="xs">${CHI[m.yearChi]}</span></th>`).join('') + '</tr>';
     const pairNotes = [];
     mem.forEach((a, i) => {
-      matrix += `<tr><td><b>${esc(firstName(a.name))}</b></td>`;
+      matrix += `<tr><td class="priv"><b>${esc(firstName(a.name))}</b></td>`;
       mem.forEach((b, j) => {
         if (i === j) { matrix += '<td class="xs">—</td>'; return; }
         const rel = A.chiRelations(a.yearChi, b.yearChi).filter(r => r.k !== 'trung');
         const nh = A.hanhRel(a.napAmHanh, b.napAmHanh);
         const nhTxt = { hoa: 'Tỷ hòa', sinhMinh: 'Sinh', minhSinh: 'Được sinh', minhKhac: 'Bị khắc', khacMinh: 'Khắc' }[nh];
         matrix += `<td>${rel.map(r => `<span class="chip ${r.s > 0 ? 'good' : 'bad'}">${r.n}</span>`).join(' ') || '<span class="xs">bình hòa</span>'}<div class="xs">Mệnh: ${nhTxt}</div></td>`;
-        if (j > i && rel.some(r => r.s < 0)) pairNotes.push(`${firstName(a.name)} (${CHI[a.yearChi]}) – ${firstName(b.name)} (${CHI[b.yearChi]}): ${rel.map(r => r.n).join(', ')}. Đây là khác biệt tính khí bẩm sinh, không phải điềm xấu; nên tránh để hai người cùng mệt mỏi rồi tranh luận, ưu tiên hoạt động chung nhẹ nhàng.`);
-        if (j > i && rel.some(r => r.s > 0)) pairNotes.push(`${firstName(a.name)} – ${firstName(b.name)}: ${rel.filter(r => r.s > 0).map(r => r.n).join(', ')} – dễ đồng điệu, nên giao các việc phối hợp chung.`);
+        if (j > i && rel.some(r => r.s < 0)) pairNotes.push(`${firstName(a.name)} (${CHI[a.yearChi]}) – ${firstName(b.name)} (${CHI[b.yearChi]}): ${rel.map(r => r.n).join(', ')}. Khác biệt tính khí bẩm sinh; nên tránh tranh luận lúc mệt mỏi.`);
+        if (j > i && rel.some(r => r.s > 0)) pairNotes.push(`${firstName(a.name)} – ${firstName(b.name)}: ${rel.filter(r => r.s > 0).map(r => r.n).join(', ')} – dễ đồng điệu, hợp phối hợp chung.`);
       });
       matrix += '</tr>';
     });
-    html += `<section class="glass card fade-in"><h2>Ma Trận Tương Tác Tuổi (Địa chi năm & Nạp âm)</h2><div class="table-wrap"><table class="t">${matrix}</table></div>
-      <div style="margin-top:10px">${pairNotes.map(n => alertBox(n.includes('đồng điệu') ? 'good' : 'info', esc(n))).join('')}</div>
-      <div class="xs">“Mệnh” đọc theo hàng → cột: Nạp âm người ở hàng tác động lên người ở cột.</div></section>`;
+    html += `<section class="glass card fade-in"><h2>Ma Trận Tương Tác Tuổi</h2><div class="table-wrap"><table class="t">${matrix}</table></div>
+      <div style="margin-top:10px">${pairNotes.map(n => alertBox(n.includes('đồng điệu') ? 'good' : 'info', `<span class="priv">${esc(n)}</span>`)).join('')}</div></section>`;
 
     html += settingsCard();
     return html;
@@ -349,32 +558,31 @@
   function settingsCard() {
     const CUNGS = ['Càn', 'Khảm', 'Cấn', 'Chấn', 'Tốn', 'Ly', 'Khôn', 'Đoài'];
     const rows = S.members.map((m, i) => `<div class="glass" style="padding:12px;margin-bottom:10px;border-radius:16px"><div class="grid g3" style="gap:10px">
-      <div class="field" style="margin:0"><label>Họ tên</label><input class="input" value="${esc(m.name)}" data-mf="${i}.name"></div>
+      <div class="field" style="margin:0"><label>Họ tên</label><input class="input priv" value="${esc(m.name)}" data-mf="${i}.name"></div>
       <div class="field" style="margin:0"><label>Vai trò</label><input class="input" value="${esc(m.role || '')}" data-mf="${i}.role"></div>
-      <div class="field" style="margin:0"><label>Ngày sinh (Dương lịch)</label><input class="input" type="date" value="${m.solar}" data-mf="${i}.solar"></div>
+      <div class="field" style="margin:0"><label>Ngày sinh (Dương lịch)</label><input class="input priv" type="date" value="${m.solar}" data-mf="${i}.solar"></div>
       <div class="field" style="margin:0"><label>Giới tính</label><select class="input" data-mf="${i}.gender"><option value="M" ${m.gender === 'M' ? 'selected' : ''}>Nam</option><option value="F" ${m.gender === 'F' ? 'selected' : ''}>Nữ</option></select></div>
       <div class="field" style="margin:0"><label>Cung phi</label><select class="input" data-mf="${i}.cungPhi"><option value="">Tự tính (Lạc Thư)</option>${CUNGS.map(c => `<option ${m.cungPhi === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-      <div class="field" style="margin:0;justify-content:flex-end">${i > 0 ? `<button class="btn sm" data-act="delMember" data-i="${i}">${icon('trash')} Xóa</button>` : '<span class="xs">Chủ hộ (dùng làm mốc chính)</span>'}</div>
+      <div class="field" style="margin:0;justify-content:flex-end">${i > 0 ? `<button class="btn sm" data-act="delMember" data-i="${i}">${icon('trash')} Xóa</button>` : '<span class="xs">Chủ hộ (mốc chính)</span>'}</div>
     </div></div>`).join('');
     return `<section class="glass card fade-in" id="settings"><h2>Cài Đặt Hồ Sơ Gia Đình</h2>${rows}
       <button class="btn" data-act="addMember">${icon('plus')} Thêm thành viên</button>
       <h3>Khu vực sinh sống</h3><div class="grid g3" style="gap:10px">
         <div class="field"><label>Tên</label><input class="input" value="${esc(S.location.name)}" data-lf="name"></div>
         <div class="field"><label>Vĩ độ</label><input class="input" type="number" step="0.0001" value="${S.location.lat}" data-lf="lat"></div>
-        <div class="field"><label>Kinh độ</label><input class="input" type="number" step="0.0001" value="${S.location.lon}" data-lf="lon"></div></div>
-      <div class="xs">Thứ tự: thành viên 1 là chủ hộ, thành viên 2 là vợ/chồng; các thành viên sau được tính là con. Can Chi, Nạp âm, Nhật chủ tự tính từ ngày sinh.</div></section>`;
+        <div class="field"><label>Kinh độ</label><input class="input" type="number" step="0.0001" value="${S.location.lon}" data-lf="lon"></div></div></section>`;
   }
 
   /* =================== TAB 3: GIEO QUẺ =================== */
-  function hexLines(hex, moving = [], labels = null) {
+  function hexLines(hex, moving = []) {
     const ls = hex.lines.map((v, i) => `<div class="hl ${moving.includes(i + 1) ? 'mv' : ''} ${i === 3 ? 'gap' : ''}">${v ? '<i></i>' : '<i></i><i></i>'}</div>`).join('');
     return `<div class="hex-lines">${ls}</div>`;
   }
   function hexCard(title, hex, moving, c) {
     const up = D.QUAI[hex.upper], lo = D.QUAI[hex.lower];
-    let tags = '';
-    if (c) tags = `<div><span class="td-label ${c.theIsUpper ? 'the' : 'dung'}">Thượng ${up.name} ${up.sym} · ${c.theIsUpper ? 'Thể' : 'Dụng'}</span><br><span class="td-label ${c.theIsUpper ? 'dung' : 'the'}">Hạ ${lo.name} ${lo.sym} · ${c.theIsUpper ? 'Dụng' : 'Thể'}</span></div>`;
-    else tags = `<div class="xs" style="margin-top:6px">${up.name} ${up.sym} / ${lo.name} ${lo.sym}</div>`;
+    const tags = c
+      ? `<div><span class="td-label ${c.theIsUpper ? 'the' : 'dung'}">Thượng ${up.name} ${up.sym} · ${c.theIsUpper ? 'Thể' : 'Dụng'}</span><br><span class="td-label ${c.theIsUpper ? 'dung' : 'the'}">Hạ ${lo.name} ${lo.sym} · ${c.theIsUpper ? 'Dụng' : 'Thể'}</span></div>`
+      : `<div class="xs" style="margin-top:6px">${up.name} ${up.sym} / ${lo.name} ${lo.sym}</div>`;
     return `<div class="hex"><div class="h-title">${title}</div><div class="h-name">${hex.name}</div>${hexLines(hex, moving)}${tags}<div class="xs" style="margin-top:4px">Quẻ số ${hex.no}</div></div>`;
   }
   function castResult(c) {
@@ -398,7 +606,7 @@
     const today = L.analyzeDay(n.d, n.m, n.y, n.h);
     document.body.dataset.hanh = HANH[today.day.napAmHanh];
     let html = pageHead('Gieo Quẻ Mai Hoa');
-    html += `<section class="glass card fade-in"><div class="field"><label>Câu hỏi / tâm niệm (tập trung vào một việc cụ thể)</label>
+    html += `<section class="glass card fade-in"><div class="field"><label>Câu hỏi / tâm niệm</label>
       <textarea class="input" data-bind="question" placeholder="Ví dụ: Có nên triển khai kế hoạch công việc X trong tháng này?">${esc(UI.question)}</textarea></div>
       <div class="seg" style="margin-bottom:12px">${[['time', 'Theo thời khắc'], ['num', 'Theo số'], ['coin', 'Đồng xu']].map(([k, t]) => `<button class="${UI.castMode === k ? 'active' : ''}" data-act="castMode" data-m="${k}">${t}</button>`).join('')}</div>`;
     if (UI.castMode === 'time') {
@@ -407,14 +615,13 @@
         Thượng quái = (Năm ${CHI[today.year.chi]} ${Y} + Tháng ${M} + Ngày ${Dd}) mod 8 · Hạ quái = (+ Giờ ${H}) mod 8 · Hào động = tổng mod 6.</p>
         <button class="btn primary" data-act="castTime">${icon('sparkle')} Gieo quẻ ngay</button>`;
     } else if (UI.castMode === 'num') {
-      html += `<p class="small muted">Nhập 2 số bất kỳ hiện lên trong tâm khi nghĩ về câu hỏi (hoặc bấm ngẫu nhiên). Số 1 → Thượng quái, số 2 → Hạ quái, (số 1 + số 2 + giờ) mod 6 → hào động.</p>
+      html += `<p class="small muted">Nhập 2 số bất kỳ hiện lên trong tâm khi nghĩ về câu hỏi.</p>
         <div class="row"><input class="input" style="width:120px" type="number" min="1" placeholder="Số thứ nhất" value="${esc(UI.numA)}" data-bind="numA">
         <input class="input" style="width:120px" type="number" min="1" placeholder="Số thứ hai" value="${esc(UI.numB)}" data-bind="numB">
         <button class="btn" data-act="randNum">Ngẫu nhiên</button><button class="btn primary" data-act="castNum">${icon('sparkle')} Gieo quẻ</button></div>`;
     } else {
-      const k = UI.coins.length;
-      const last = UI.lastCoins;
-      html += `<p class="small muted">Tĩnh tâm, gieo 3 đồng xu 6 lần (từ hào 1 dưới cùng lên hào 6). Mặt ngửa = 3, mặt sấp = 2: tổng 6 (lão âm, động), 7 (thiếu dương), 8 (thiếu âm), 9 (lão dương, động).</p>
+      const k = UI.coins.length, last = UI.lastCoins;
+      html += `<p class="small muted">Tĩnh tâm, gieo 3 đồng xu 6 lần (từ hào 1 dưới cùng lên hào 6).</p>
         <div class="coin-row">${last ? last.map(v => `<div class="coin spin ${v === 2 ? 'am' : ''}">${v === 3 ? 'Ngửa' : 'Sấp'}</div>`).join('') : '<div class="coin">?</div><div class="coin">?</div><div class="coin">?</div>'}</div>
         <div class="row" style="justify-content:center"><span class="chip">Đã gieo ${k}/6 hào${k ? ': ' + UI.coins.join(' · ') : ''}</span></div>
         <div class="row" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="coin" ${k >= 6 ? 'disabled' : ''}>Gieo hào ${Math.min(k + 1, 6)}</button><button class="btn" data-act="coinAll">Gieo nhanh còn lại</button><button class="btn ghost" data-act="coinReset">Làm lại</button></div>`;
@@ -422,10 +629,8 @@
     html += '</section>';
     const show = UI.viewCast || UI.cast;
     if (show) html += (UI.viewCast ? `<div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="closeView">${icon('left')} Quay lại quẻ vừa gieo</button></div>` : '') + castResult(show);
-    // Sổ quẻ
     html += `<section class="glass card fade-in"><h2>Sổ Quẻ Đã Lưu</h2>${S.casts.length ? `<div class="table-wrap"><table class="t"><tr><th>Thời gian</th><th>Câu hỏi</th><th>Chính → Biến</th><th>Luận</th><th></th></tr>
-      ${S.casts.slice().reverse().map(c => `<tr><td class="xs">${esc(c.meta.time)}</td><td style="white-space:normal;max-width:260px">${esc(c.meta.question || '—')}</td><td>${c.main.name} → ${c.bien.name}</td><td><span class="chip ${c.score >= 1.5 ? 'good' : c.score <= -1.5 ? 'bad' : ''}">${c.verdict}</span></td><td><button class="btn sm" data-act="viewCast" data-id="${c.id}">Xem</button> <button class="btn sm ghost" data-act="delCast" data-id="${c.id}">${icon('trash')}</button></td></tr>`).join('')}</table></div>` : '<div class="empty">Chưa có quẻ nào được lưu.</div>'}
-      <div class="xs" style="margin-top:8px">Mai Hoa Dịch Số là phương pháp tư duy tượng số giúp nhìn vấn đề từ nhiều góc; hãy dùng như một gợi ý để tự vấn, kết hợp dữ kiện thực tế.</div></section>`;
+      ${S.casts.slice().reverse().map(c => `<tr><td class="xs">${esc(c.meta.time)}</td><td class="priv" style="white-space:normal;max-width:260px">${esc(c.meta.question || '—')}</td><td>${c.main.name} → ${c.bien.name}</td><td><span class="chip ${c.score >= 1.5 ? 'good' : c.score <= -1.5 ? 'bad' : ''}">${c.verdict}</span></td><td><button class="btn sm" data-act="viewCast" data-id="${c.id}">Xem</button> <button class="btn sm ghost" data-act="delCast" data-id="${c.id}">${icon('trash')}</button></td></tr>`).join('')}</table></div>` : '<div class="empty">Chưa có quẻ nào được lưu.</div>'}</section>`;
     return html;
   }
   function nowStamp() { const n = vnNow(); return `${pad(n.h)}:${pad(n.mi)} ${pad(n.d)}/${pad(n.m)}/${n.y}`; }
@@ -461,42 +666,37 @@
     let html = pageHead('Phong Thủy Không Gian', dateNav());
     html += `<div class="grid g2"><section class="glass card fade-in"><h2>${icon('fengshui', 'width="18"')} Thông Số Không Gian</h2>
       ${degControl('houseDeg', 'Hướng cửa chính (mặt nhà)')}
-      ${degControl('deskDeg', 'Hướng mặt bàn làm việc (hướng nhìn khi ngồi)')}
+      ${degControl('deskDeg', 'Hướng mặt bàn làm việc')}
       <div class="grid g3" style="gap:10px">
-        <div class="field"><label>Vị trí phòng ngủ (cung)</label><select class="input" data-sfi="bedroomDir">${dirOptions(S.space.bedroomDir)}</select></div>
+        <div class="field"><label>Vị trí phòng ngủ</label><select class="input" data-sfi="bedroomDir">${dirOptions(S.space.bedroomDir)}</select></div>
         <div class="field"><label>Hướng đầu giường</label><select class="input" data-sfi="bedHeadDir">${dirOptions(S.space.bedHeadDir)}</select></div>
-        <div class="field"><label>Vị trí góc làm việc (cung)</label><select class="input" data-sfi="deskPos">${dirOptions(S.space.deskPos)}</select></div>
-      </div><div class="xs">Đo bằng la bàn điện thoại tại tâm nhà, nhìn thẳng ra cửa chính. Độ số tính theo Bắc từ (0° = Bắc, 90° = Đông).</div></section>
+        <div class="field"><label>Góc làm việc</label><select class="input" data-sfi="deskPos">${dirOptions(S.space.deskPos)}</select></div>
+      </div></section>
       <section class="glass card fade-in"><h2>Tổng Quan Trạch Mệnh</h2>
         <dl class="kv"><dt>Hướng nhà</dt><dd>${D.DIRS8[fs.facing]} (${S.space.houseDeg}°, sơn ${fs.son.house}) – tọa ${D.DIRS8[fs.sitting]}</dd>
         <dt>Trạch quái</dt><dd>${fs.trach} trạch – ${fs.trachTay ? 'Tây Tứ Trạch' : 'Đông Tứ Trạch'}</dd>
         <dt>Năm phi tinh</dt><dd>${yName} ${day.tietYear} – ${D.CUU_TINH[fs.annual].n} nhập trung cung</dd>
-        <dt>Tháng (theo tiết)</dt><dd>${day.tietMonth.name} – ${D.CUU_TINH[fs.monthly].n} nhập trung cung</dd></dl>
+        <dt>Tháng (tiết khí)</dt><dd>${day.tietMonth.name} – ${D.CUU_TINH[fs.monthly].n} nhập trung cung</dd></dl>
         ${fs.kv.house ? alertBox('mid', 'Hướng nhà: ' + fs.kv.house) : ''}
-        <div style="margin-top:10px">${fs.per.map(p => alertBox(p.match ? 'good' : 'mid', `<b>${esc(firstName(p.m.name))}</b> (cung ${p.m.cung}, ${p.m.menh}): ${p.match ? 'hợp' : 'không cùng nhóm với'} ${fs.trachTay ? 'Tây' : 'Đông'} Tứ Trạch. Cửa chính rơi vào <b>${p.door.n}</b>.`)).join('')}</div>
+        <div style="margin-top:10px">${fs.per.map(p => alertBox(p.match ? 'good' : 'mid', `<b class="priv">${esc(firstName(p.m.name))}</b> (cung ${p.m.cung}, ${p.m.menh}): ${p.match ? 'hợp' : 'không cùng nhóm với'} ${fs.trachTay ? 'Tây' : 'Đông'} Tứ Trạch. Cửa chính rơi vào <b>${p.door.n}</b>.`)).join('')}</div>
       </section></div>`;
 
-    // Bát trạch table
     html += `<section class="glass card fade-in"><h2>Bát Trạch – Đối Chiếu Từng Thành Viên</h2><div class="table-wrap"><table class="t">
       <tr><th>Thành viên</th><th>Cửa chính</th><th>Bàn làm việc</th><th>Phòng ngủ</th><th>Đầu giường</th><th>4 hướng tốt</th></tr>
-      ${fs.per.map(p => `<tr><td><b>${esc(firstName(p.m.name))}</b> <span class="xs">${p.m.cung}</span></td>${[p.door, p.desk, p.bedroom, p.bedHead].map(s => `<td><span class="chip ${s.good ? 'good' : 'bad'}" title="${esc(s.t)}">${s.n}</span></td>`).join('')}
-      <td class="xs">${D.BAT_TRACH[p.m.cung].slice(0, 4).map(i => D.DIRS8[i]).join(', ')}</td></tr>`).join('')}</table></div>
-      <div class="xs" style="margin-top:8px">${D.BAT_TRACH_SAO.map(s => `<b>${s.n}</b>: ${s.t}`).join(' · ')}</div></section>`;
+      ${fs.per.map(p => `<tr><td class="priv"><b>${esc(firstName(p.m.name))}</b> <span class="xs">${p.m.cung}</span></td>${[p.door, p.desk, p.bedroom, p.bedHead].map(s => `<td><span class="chip ${s.good ? 'good' : 'bad'}" title="${esc(s.t)}">${s.n}</span></td>`).join('')}
+      <td class="xs">${D.BAT_TRACH[p.m.cung].slice(0, 4).map(i => D.DIRS8[i]).join(', ')}</td></tr>`).join('')}</table></div></section>`;
 
-    // Phi tinh
     html += `<section class="glass card fade-in"><h2>Cửu Cung Phi Tinh (Huyền Không) <span style="margin-left:auto"></span><div class="seg"><button class="${UI.northUp ? '' : 'active'}" data-act="north" data-v="0">Nam trên</button><button class="${UI.northUp ? 'active' : ''}" data-act="north" data-v="1">Bắc trên</button></div></h2>
-      <div class="grid g2">${loGrid(fs.aStars, fs.mStars, fs, `Lưu niên ${yName} (${D.CUU_TINH[fs.annual].n} nhập trung)`)}${loGrid(fs.mStars, null, fs, `Lưu nguyệt ${day.tietMonth.name} (${D.CUU_TINH[fs.monthly].n} nhập trung)`)}</div>
-      <div class="xs" style="margin:8px 0 12px;text-align:center">🚪 cửa chính · 🛏 phòng ngủ · 💻 góc làm việc · Vận 9 (2024–2043): Cửu Tử đương lệnh</div>
+      <div class="grid g2">${loGrid(fs.aStars, fs.mStars, fs, `Lưu niên ${yName} (${D.CUU_TINH[fs.annual].n})`)}${loGrid(fs.mStars, null, fs, `Lưu nguyệt ${day.tietMonth.name} (${D.CUU_TINH[fs.monthly].n})`)}</div>
+      <div class="xs" style="margin:8px 0 12px;text-align:center">🚪 cửa chính · 🛏 phòng ngủ · 💻 góc làm việc · Vận 9 (2024–2043)</div>
       ${fs.palaceNotes.map(p => p.notes.length ? `<h3>${p.label}</h3>` + p.notes.map(nt => alertBox(nt.lv, esc(nt.t))).join('') : '').join('')}
     </section>`;
 
-    // Điều chỉnh thực địa
-    const groups = [['light', 'Ánh sáng', 'light'], ['air', 'Thông gió & độ ẩm', 'wind'], ['desk', 'Mặt bàn làm việc', 'desk'], ['fix', 'Hóa giải sao xấu', 'shield']];
+    const groups = [['light', 'Ánh sáng', 'light'], ['air', 'Thông gió & ẩm', 'wind'], ['desk', 'Bàn làm việc', 'desk'], ['fix', 'Hóa giải sao xấu', 'shield']];
     const done = S.actions[UI.date] || {};
     const list = acts[UI.actGroup] || [];
     html += `<section class="glass card fade-in"><h2>${icon('sparkle', 'width="18"')} Điều Chỉnh Thực Địa Hôm Nay</h2>
-      <div class="row" style="margin-bottom:12px">${groups.map(([k, t, ic]) => { const cnt = (acts[k] || []).filter(x => done[hash(x)]).length; return `<button class="btn ${UI.actGroup === k ? 'primary' : ''}" data-act="actGroup" data-g="${k}">${icon(ic)} ${t} <span class="xs" style="color:inherit;opacity:.8">${cnt}/${(acts[k] || []).length}</span></button>`; }).join('')}</div>
-      ${wx ? `<div class="chips" style="margin-bottom:8px">${wx.khi.map(k => `<span class="chip ${k.lv === 'high' ? 'bad' : k.lv === 'mid' ? 'mid' : 'good'}">${k.n}</span>`).join('')}<span class="chip">${Math.round(wx.tMin)}–${Math.round(wx.tMax)}°C · ẩm ${wx.humMean ?? '–'}%</span></div>` : ''}
+      <div class="row" style="margin-bottom:12px">${groups.map(([k, t, ic]) => { const cnt = (acts[k] || []).filter(x => done[hash(x)]).length; return `<button class="btn ${UI.actGroup === k ? 'primary' : ''}" data-act="actGroup" data-g="${k}">${icon(ic)} ${t} <span class="xs" style="color:inherit;opacity:.85">${cnt}/${(acts[k] || []).length}</span></button>`; }).join('')}</div>
       ${list.map(t => { const id = hash(t); return `<div class="check ${done[id] ? 'done' : ''}" data-act="actCheck" data-id="${id}"><span class="box">${icon('check')}</span><span class="txt">${esc(t)}</span></div>`; }).join('')}
     </section>`;
     return html;
@@ -522,8 +722,7 @@
     const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${P}" x2="${Wd - P}" y1="${y(v)}" y2="${y(v)}" stroke="var(--hair)"/><text x="2" y="${y(v) + 4}" font-size="10" fill="var(--text-3)">${v}</text>`).join('');
     return `<svg class="chart" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none">${grid}
       ${line(e => e.pred, 'var(--accent)')}${line(e => e.mood * 20, '#f2b01e')}${line(e => e.energy * 20, 'var(--good)', 'stroke-dasharray="5 4"')}
-      ${entries.map((e, i) => `<circle cx="${x(i)}" cy="${y(e.mood * 20)}" r="3" fill="#f2b01e"/>`).join('')}</svg>
-      <div class="row xs" style="justify-content:center"><span style="color:var(--accent)">━ Chỉ số dự báo</span><span style="color:#f2b01e">━ Tâm trạng thực tế ×20</span><span style="color:var(--good)">┅ Năng lượng thực tế ×20</span></div>`;
+      ${entries.map((e, i) => `<circle cx="${x(i)}" cy="${y(e.mood * 20)}" r="3" fill="#f2b01e"/>`).join('')}</svg>`;
   }
   function renderJournal() {
     const { day, rep } = dayContext(UI.date);
@@ -533,52 +732,281 @@
     const chu = rep.scored[0];
     let html = pageHead('Nhật Ký Chiêm Nghiệm', dateNav());
     html += `<section class="glass card fade-in"><h2>${icon('journal', 'width="18"')} Ghi nhanh 30 giây – ${pad(day.solar.day)}/${pad(day.solar.month)}/${day.solar.year}</h2>
-      <div class="row small muted" style="margin-bottom:10px">Dự báo của ứng dụng: ${esc(firstName(chu.m.name))} <b>${chu.score}</b> · Gia đạo <b>${rep.family}</b> · ${day.day.name} · Trực ${day.kien.name} · ${chu.thapThan}</div>
+      <div class="row small muted" style="margin-bottom:10px">Dự báo: <b class="priv">${esc(firstName(chu.m.name))}</b> <b>${chu.score}</b> · Gia đạo <b>${rep.family}</b> · ${day.day.name}</div>
       <div class="grid g2"><div class="field"><label>Tâm trạng thực tế</label>${starInput('mood', UI.draft.mood)}</div>
       <div class="field"><label>Mức năng lượng thực tế</label>${starInput('energy', UI.draft.energy)}</div></div>
-      <div class="field"><label>Sự kiện nổi bật / ghi chú</label><textarea class="input" data-bind="note" placeholder="Điều gì vui, điều gì vướng mắc, có khớp với dự báo không?">${esc(UI.draft.note)}</textarea></div>
+      <div class="field"><label>Sự kiện nổi bật / ghi chú</label><textarea class="input priv" data-bind="note" placeholder="Điều gì vui, điều gì vướng mắc, có khớp với dự báo không?">${esc(UI.draft.note)}</textarea></div>
       <div class="row"><button class="btn primary" data-act="saveJournal">${icon('check')} Lưu nhật ký</button>${S.journal[UI.date] ? `<button class="btn ghost" data-act="delJournal" data-iso="${UI.date}">${icon('trash')} Xóa ngày này</button>` : ''}</div></section>`;
 
     const entries = Object.keys(S.journal).sort().map(k => Object.assign({ iso: k }, S.journal[k])).filter(x => x.mood && x.energy);
-    const last = entries.slice(-30);
     const rM = pearson(entries.map(x => x.pred), entries.map(x => x.mood));
     const rE = pearson(entries.map(x => x.pred), entries.map(x => x.energy));
     const avg = (arr, f) => arr.length ? (arr.reduce((a, b) => a + f(b), 0) / arr.length) : 0;
     const mae = avg(entries, x => Math.abs(x.pred - x.mood * 20));
-    const rTxt = r => r == null ? 'chưa đủ dữ liệu (cần ≥ 3 ngày)' : r >= 0.5 ? 'tương quan mạnh – mô hình khớp tốt với bạn' : r >= 0.25 ? 'tương quan vừa' : r > -0.25 ? 'tương quan yếu – cần thêm dữ liệu hoặc yếu tố khác chi phối' : 'tương quan nghịch – mô hình chưa phù hợp, hãy xem ghi chú';
-    html += `<section class="glass card fade-in"><h2>Thống Kê & Độ Khớp Chu Kỳ</h2>
+    html += `<section class="glass card fade-in"><h2>Thống Kê &amp; Độ Khớp Chu Kỳ</h2>
       <div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
         <div class="stat"><div class="v">${entries.length}</div><div class="l">Ngày đã ghi</div></div>
-        <div class="stat"><div class="v">${avg(entries, x => x.mood).toFixed(1)}</div><div class="l">Tâm trạng TB (/5)</div></div>
-        <div class="stat"><div class="v">${avg(entries, x => x.energy).toFixed(1)}</div><div class="l">Năng lượng TB (/5)</div></div>
-        <div class="stat"><div class="v">${rM == null ? '–' : rM.toFixed(2)}</div><div class="l">Hệ số r (dự báo ↔ tâm trạng)</div></div>
-        <div class="stat"><div class="v">${rE == null ? '–' : rE.toFixed(2)}</div><div class="l">Hệ số r (dự báo ↔ năng lượng)</div></div>
-        <div class="stat"><div class="v">${entries.length ? mae.toFixed(0) : '–'}</div><div class="l">Sai số TB (điểm)</div></div>
+        <div class="stat"><div class="v">${avg(entries, x => x.mood).toFixed(1)}</div><div class="l">Tâm trạng TB</div></div>
+        <div class="stat"><div class="v">${avg(entries, x => x.energy).toFixed(1)}</div><div class="l">Năng lượng TB</div></div>
+        <div class="stat"><div class="v">${rM == null ? '–' : rM.toFixed(2)}</div><div class="l">r (tâm trạng)</div></div>
+        <div class="stat"><div class="v">${rE == null ? '–' : rE.toFixed(2)}</div><div class="l">r (năng lượng)</div></div>
+        <div class="stat"><div class="v">${entries.length ? mae.toFixed(0) : '–'}</div><div class="l">Sai số TB</div></div>
       </div>
-      <p class="small muted">Tâm trạng: ${rTxt(rM)}. Năng lượng: ${rTxt(rE)}.</p>
-      ${chartSVG(last)}
-      ${groupStats(entries)}
+      <div style="margin-top:12px">${chartSVG(entries.slice(-30))}</div>
     </section>`;
 
-    html += `<section class="glass card fade-in"><h2>Lịch Sử Nhật Ký</h2>${entries.length || Object.keys(S.journal).length ? `<div class="table-wrap"><table class="t"><tr><th>Ngày</th><th>Can Chi</th><th>Dự báo</th><th>Tâm trạng</th><th>Năng lượng</th><th>Ghi chú</th></tr>
-      ${Object.keys(S.journal).sort().reverse().map(k => { const j = S.journal[k]; return `<tr data-act="pick" data-iso="${k}" style="cursor:pointer"><td>${k.split('-').reverse().join('/')}</td><td class="xs">${esc(j.dayName || '')}</td><td>${j.pred}</td><td>${'★'.repeat(j.mood)}</td><td>${'★'.repeat(j.energy)}</td><td style="white-space:normal;max-width:320px" class="small">${esc(j.note)}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">Chưa có nhật ký. Hãy ghi lại cảm nhận cuối mỗi ngày để đối chiếu.</div>'}</section>`;
+    html += `<section class="glass card fade-in"><h2>Lịch Sử Nhật Ký</h2>${Object.keys(S.journal).length ? `<div class="table-wrap"><table class="t"><tr><th>Ngày</th><th>Can Chi</th><th>Dự báo</th><th>Tâm trạng</th><th>Năng lượng</th><th>Ghi chú</th></tr>
+      ${Object.keys(S.journal).sort().reverse().map(k => { const j = S.journal[k]; return `<tr data-act="pick" data-iso="${k}" style="cursor:pointer"><td>${k.split('-').reverse().join('/')}</td><td class="xs">${esc(j.dayName || '')}</td><td>${j.pred}</td><td>${'★'.repeat(j.mood)}</td><td>${'★'.repeat(j.energy)}</td><td class="small priv" style="white-space:normal;max-width:320px">${esc(j.note)}</td></tr>`; }).join('')}</table></div>` : '<div class="empty">Chưa có nhật ký nào.</div>'}</section>`;
 
     html += `<section class="glass card fade-in"><h2>Đồng Bộ Dữ Liệu (Windows ⇄ iPhone)</h2>
-      <p class="small muted">Dữ liệu lưu cục bộ trên trình duyệt (localStorage). Xuất file JSON rồi nhập trên thiết bị kia để đồng bộ: nhật ký, sổ quẻ, checklist được gộp theo ngày; hồ sơ gia đình & thông số không gian lấy theo file nhập.</p>
       <div class="row"><button class="btn primary" data-act="export">${icon('download')} Xuất JSON</button>
       <label class="btn">${icon('upload')} Nhập JSON<input type="file" accept="application/json,.json" id="importFile" hidden></label>
       <button class="btn ghost" data-act="reset">${icon('trash')} Xóa toàn bộ dữ liệu</button></div></section>`;
     return html;
   }
-  function groupStats(entries) {
-    if (entries.length < 5) return '<div class="xs" style="margin-top:8px">Khi có từ 5 ngày trở lên, ứng dụng sẽ thống kê tâm trạng trung bình theo Thập thần và Thập nhị trực để tìm quy luật riêng của bạn.</div>';
-    const by = (key) => {
-      const g = {};
-      entries.forEach(e => { if (!e[key]) return; (g[e[key]] = g[e[key]] || []).push(e); });
-      return Object.keys(g).map(k => ({ k, n: g[k].length, m: g[k].reduce((a, b) => a + b.mood, 0) / g[k].length, en: g[k].reduce((a, b) => a + b.energy, 0) / g[k].length })).sort((a, b) => b.m - a.m);
-    };
-    const tbl = (rows, title) => `<div><h3>${title}</h3><table class="t"><tr><th>Nhóm</th><th>Số ngày</th><th>Tâm trạng</th><th>Năng lượng</th></tr>${rows.map(r => `<tr><td>${r.k}</td><td>${r.n}</td><td>${r.m.toFixed(1)}</td><td>${r.en.toFixed(1)}</td></tr>`).join('')}</table></div>`;
-    return `<div class="grid g2">${tbl(by('tt'), 'Theo Thập thần của ngày')}${tbl(by('kien'), 'Theo Thập nhị trực')}</div>`;
+
+  /* =================== TAB 6: QUẢN TRỊ, MẬT KHẨU & FACE ID =================== */
+  function renderAdmin() {
+    const st = Auth.state;
+    const cur = Auth.currentUser();
+    const isAdmin = cur && cur.role === 'admin';
+    let html = pageHead('Quản Trị, Tài Khoản & Face ID', st.initialized ? `<button class="btn sm primary" data-act="lockNow">${icon('lock')} Khóa ngay</button>` : '');
+
+    if (!st.initialized) {
+      html += `<section class="glass card fade-in"><h2>${icon('shield', 'width="18"')} Thiết Lập Bảo Mật Lần Đầu</h2>
+        ${alertBox('info', 'Hiện ứng dụng chưa đặt mật khẩu. Tạo tài khoản Quản trị viên bên dưới để bật khóa mật khẩu, cấp tài khoản cho thành viên và kích hoạt <b>Face ID / Touch ID</b> trên iPhone/iPad/Laptop.')}
+        <div class="grid g3">
+          <div class="field"><label>Tên đăng nhập Quản trị</label><input class="input" id="initUser" value="admin" placeholder="admin"></div>
+          <div class="field"><label>Tên hiển thị</label><input class="input" id="initName" value="Quản trị viên" placeholder="Nguyễn Văn A"></div>
+          <div class="field"><label>Mật khẩu (tối thiểu 4 ký tự)</label><input class="input" id="initPass" type="password" placeholder="Nhập mật khẩu bảo vệ"></div>
+        </div>
+        <label class="row small" style="margin-bottom:12px"><input type="checkbox" id="initLock" checked> Yêu cầu đăng nhập bằng Mật khẩu / Face ID mỗi khi mở ứng dụng</label>
+        <div class="row">
+          <button class="btn primary" data-act="setupAdmin">${icon('shield')} Khởi tạo Quản trị &amp; Bật bảo mật</button>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--hair);margin:16px 0">
+        <h3>Hoặc nhập Mã kích hoạt tài khoản do Quản trị viên cấp</h3>
+        <div class="row"><input class="input" style="flex:1" id="impTokenInit" placeholder="Dán mã DLKT-ACC:... vào đây"><button class="btn" data-act="importTokenInit">${icon('key')} Kích hoạt</button></div>
+      </section>`;
+      return html;
+    }
+
+    // 1. Face ID & Bảo mật cá nhân
+    html += `<div class="grid g2">
+      <section class="glass card fade-in"><h2>${icon('faceid', 'width="18"')} Đăng Nhập Face ID / Touch ID</h2>
+        <div class="chips" style="margin-bottom:12px">
+          <span class="chip ${cur.faceIdCredId ? 'good' : 'mid'}">${cur.faceIdCredId ? 'Đã bật Face ID trên máy này' : 'Chưa kích hoạt Face ID'}</span>
+          <span class="chip ${UI.bioAvailable ? 'info' : ''}">${UI.bioAvailable ? 'Thiết bị hỗ trợ WebAuthn' : 'Cần HTTPS & Face ID/Touch ID'}</span>
+        </div>
+        <p class="small muted">Dùng cảm biến sinh trắc học gốc của iPhone 17 / iPad / Laptop (chuẩn WebAuthn Passkey) để mở khóa tức thì mà không cần gõ mật khẩu.</p>
+        <div class="row">
+          <button class="btn primary" data-act="regFaceId">${icon('faceid')} ${cur.faceIdCredId ? 'Đăng ký lại Face ID' : 'Kích hoạt Face ID ngay'}</button>
+          ${cur.faceIdCredId ? `<button class="btn ghost" data-act="offFaceId">Tắt Face ID</button>` : ''}
+        </div>
+        <hr style="border:0;border-top:1px solid var(--hair);margin:16px 0">
+        <h3 style="margin-top:0">Đổi mật khẩu cá nhân (${esc(cur.username)})</h3>
+        <div class="grid g2" style="gap:10px">
+          <div class="field" style="margin:0"><label>Mật khẩu hiện tại</label><input class="input" type="password" id="cpOld"></div>
+          <div class="field" style="margin:0"><label>Mật khẩu mới</label><input class="input" type="password" id="cpNew"></div>
+        </div>
+        <div style="margin-top:10px"><button class="btn" data-act="changeMyPass">${icon('key')} Cập nhật mật khẩu</button></div>
+      </section>
+
+      <section class="glass card fade-in"><h2>${icon('lock', 'width="18"')} Cài Đặt Bảo Mật Ứng Dụng</h2>
+        <div class="field">
+          <label class="row"><input type="checkbox" id="secRequireLock" ${st.requireLock ? 'checked' : ''} data-act="toggleRequireLock"> Yêu cầu đăng nhập khi mở app</label>
+        </div>
+        <div class="field">
+          <label class="row"><input type="checkbox" id="secPrivacy" ${st.privacyMode ? 'checked' : ''} data-act="togglePrivacyChk"> Chế độ Riêng tư (làm mờ tên thành viên &amp; nhật ký)</label>
+        </div>
+        <div class="field">
+          <label>Tự động khóa khi không thao tác</label>
+          <select class="input" id="secAutoLock" data-bind="autoLockMin">
+            ${[0, 5, 15, 30, 60].map(m => `<option value="${m}" ${st.autoLockMin === m ? 'selected' : ''}>${m === 0 ? 'Tắt tự động khóa' : `Sau ${m} phút`}</option>`).join('')}
+          </select>
+        </div>
+        <div class="xs">Mật khẩu được băm bằng thuật toán <b>PBKDF2-SHA256 (120.000 vòng + muối ngẫu nhiên)</b>. Mỗi tài khoản có kho dữ liệu cục bộ tách biệt.</div>
+      </section>
+    </div>`;
+
+    // 2. Quản trị & Cấp tài khoản (Admin)
+    if (isAdmin) {
+      html += `<section class="glass card fade-in"><h2>${icon('family', 'width="18"')} Cấp &amp; Quản Lý Tài Khoản (${st.users.length})</h2>
+        <div class="grid g3" style="gap:10px">
+          <div class="field" style="margin:0"><label>Tên đăng nhập mới</label><input class="input" id="newU" placeholder="vd: minh.ha"></div>
+          <div class="field" style="margin:0"><label>Họ tên hiển thị</label><input class="input" id="newN" placeholder="vd: Nguyễn Minh"></div>
+          <div class="field" style="margin:0"><label>Mật khẩu tạm</label><input class="input" id="newP" type="password" placeholder="Tối thiểu 4 ký tự"></div>
+        </div>
+        <div class="row" style="margin:10px 0 16px">
+          <select class="input" style="width:auto" id="newR"><option value="member">Thành viên</option><option value="admin">Quản trị viên</option></select>
+          <button class="btn primary" data-act="createAcc">${icon('plus')} Cấp tài khoản mới</button>
+        </div>
+        <div class="table-wrap"><table class="t">
+          <tr><th>Tài khoản</th><th>Vai trò</th><th>Face ID</th><th>Trạng thái</th><th>Thao tác</th></tr>
+          ${st.users.map(u => `<tr>
+            <td><b>${esc(u.username)}</b> <span class="xs priv">(${esc(u.displayName)})</span></td>
+            <td><span class="chip ${u.role === 'admin' ? 'info' : ''}">${u.role === 'admin' ? 'Quản trị' : 'Thành viên'}</span></td>
+            <td><span class="chip ${u.faceIdCredId ? 'good' : ''}">${u.faceIdCredId ? 'Đã bật' : 'Chưa'}</span></td>
+            <td><span class="chip ${u.active ? 'good' : 'bad'}">${u.active ? 'Hoạt động' : 'Đang khóa'}</span></td>
+            <td>
+              <button class="btn sm" data-act="exportAcc" data-u="${esc(u.username)}" title="Sao chép mã kích hoạt sang máy khác">${icon('copy')} Mã cấp</button>
+              <button class="btn sm" data-act="resetAccPass" data-u="${esc(u.username)}">Đổi MK</button>
+              ${u.username !== cur.username ? `<button class="btn sm" data-act="toggleAcc" data-u="${esc(u.username)}">${u.active ? 'Khóa' : 'Mở'}</button>
+              <button class="btn sm ghost" data-act="delAcc" data-u="${esc(u.username)}">${icon('trash')}</button>` : '<span class="xs">Đang dùng</span>'}
+            </td>
+          </tr>`).join('')}
+        </table></div>
+      </section>`;
+    }
+
+    // 3. Nhật ký kiểm toán truy cập
+    html += `<section class="glass card fade-in"><h2>${icon('clock', 'width="18"')} Nhật Ký Kiểm Toán Truy Cập</h2>
+      ${st.logs.length ? `<div class="table-wrap"><table class="t"><tr><th>Thời gian</th><th>Tài khoản</th><th>Hành động</th><th>Phương thức</th></tr>
+      ${st.logs.slice(0, 20).map(l => `<tr><td class="xs">${new Date(l.ts).toLocaleString('vi-VN')}</td><td><b>${esc(l.user)}</b></td><td><span class="chip ${l.ok ? 'good' : 'bad'}">${esc(l.action)}</span></td><td class="xs">${esc(l.method)}</td></tr>`).join('')}
+      </table></div>` : '<div class="empty">Chưa có nhật ký truy cập.</div>'}
+    </section>`;
+    return html;
+  }
+
+  /* =================== 07/10 GLASS SEARCH MODAL =================== */
+  function renderSearchModal() {
+    const box = document.getElementById('glassSearch');
+    if (!UI.searchOpen) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    const q = UI.searchQuery.trim().toLowerCase();
+    const results = [];
+
+    // Gợi ý nhanh ngày âm/dương nếu nhập dd/mm/yyyy hoặc yyyy-mm-dd
+    const dm = q.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dm) {
+      const iso = toISO(+dm[3], +dm[2], +dm[1]);
+      results.push({ type: 'date', title: `Mở ngày ${pad(+dm[1])}/${pad(+dm[2])}/${dm[3]}`, sub: 'Nhảy thẳng tới lịch khí trường ngày này', act: 'pickSearch', val: iso, ic: 'today' });
+    }
+    if (UI.searchFilter === 'all' || UI.searchFilter === 'cast') {
+      S.casts.slice().reverse().forEach(c => {
+        const txt = `${c.meta.question || ''} ${c.main.name} ${c.bien.name} ${c.verdict}`.toLowerCase();
+        if (!q || txt.includes(q)) results.push({ type: 'cast', title: `${c.main.name} → ${c.bien.name}`, sub: `${c.meta.time} · ${c.meta.question || c.verdict}`, act: 'openCastSearch', val: c.id, ic: 'cast' });
+      });
+    }
+    if (UI.searchFilter === 'all' || UI.searchFilter === 'journal') {
+      Object.keys(S.journal).sort().reverse().forEach(iso => {
+        const j = S.journal[iso];
+        const txt = `${iso} ${j.dayName || ''} ${j.note || ''}`.toLowerCase();
+        if (!q || txt.includes(q)) results.push({ type: 'journal', title: `Nhật ký ${iso.split('-').reverse().join('/')}`, sub: `${j.dayName || ''} · ${j.note || 'Tâm trạng ' + j.mood + '★'}`, act: 'pickSearch', val: iso, ic: 'journal' });
+      });
+    }
+    if (UI.searchFilter === 'all' || UI.searchFilter === 'family') {
+      members().forEach(m => {
+        const txt = `${m.name} ${m.canChi} ${m.cung} ${m.napAm}`.toLowerCase();
+        if (!q || txt.includes(q)) results.push({ type: 'family', title: m.name, sub: `${m.canChi} · ${m.napAm} · Cung ${m.cung}`, act: 'goFamilySearch', val: '', ic: 'family' });
+      });
+    }
+
+    box.innerHTML = `<div class="modal-box">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0;font-size:20px">Tìm Kiếm Nhanh</h2>
+        <button class="btn icon sm" data-act="closeSearch" aria-label="Đóng">${icon('close')}</button>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <input class="input" id="searchInput" value="${esc(UI.searchQuery)}" placeholder="Nhập ngày (vd 15/12/2026), tên quẻ, ghi chú nhật ký…" autofocus>
+      </div>
+      <div class="chips" style="margin-bottom:12px">
+        ${[['all', 'Tất cả'], ['cast', 'Sổ Quẻ'], ['journal', 'Nhật Ký'], ['family', 'Gia Đạo']].map(([k, lbl]) => `<button class="chip ${UI.searchFilter === k ? 'info' : ''}" style="cursor:pointer" data-act="searchFilter" data-f="${k}">${lbl}</button>`).join('')}
+      </div>
+      <div style="max-height:50vh;overflow-y:auto">
+        ${results.length ? results.slice(0, 15).map(r => `<div class="search-res-item" data-act="${r.act}" data-val="${esc(r.val)}">
+          <div class="s-ic">${icon(r.ic, 'width="18"')}</div>
+          <div style="flex:1;min-width:0"><div style="font-weight:650" class="priv">${esc(r.title)}</div><div class="xs priv" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.sub)}</div></div>
+          ${icon('arrowR', 'width="16" style="color:var(--text-3)"')}
+        </div>`).join('') : '<div class="empty">Không tìm thấy kết quả phù hợp.</div>'}
+      </div>
+    </div>`;
+    const inp = document.getElementById('searchInput');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  }
+
+  /* =================== MÀN HÌNH KHÓA / FACE ID =================== */
+  function renderLockScreen() {
+    const ov = document.getElementById('lockOverlay');
+    if (!Auth.isLocked()) { ov.classList.add('hidden'); ov.innerHTML = ''; return; }
+    ov.classList.remove('hidden');
+    const users = Auth.state.users.filter(u => u.active);
+    const hasFaceId = users.some(u => u.faceIdCredId);
+    const defUser = users[0] ? users[0].username : 'admin';
+
+    ov.innerHTML = `<div class="modal-box lock-box">
+      <div class="brand-logo">
+        <svg class="logo-draw" viewBox="0 0 40 40" fill="none">
+          <circle class="draw-p" cx="20" cy="20" r="16" stroke="currentColor" stroke-width="2.2"/>
+          <path class="draw-p d2" d="M20 4a8 8 0 0 1 0 16a8 8 0 0 0 0 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle class="draw-dot" cx="20" cy="12" r="2.3" fill="currentColor"/>
+          <circle class="draw-dot d2" cx="20" cy="28" r="2.3" fill="currentColor"/>
+        </svg>
+      </div>
+      <h2 style="margin:0 0 4px;font-size:21px">Dịch Lý &amp; Khí Trường</h2>
+      <p class="xs" style="margin:0 0 18px">Ứng dụng đang được khóa bảo mật</p>
+
+      ${hasFaceId ? `<button class="faceid-btn" data-act="loginFaceId">${icon('faceid', 'width="22"')} Mở khóa bằng Face ID</button>` : ''}
+
+      <div class="field"><label>Tài khoản</label>
+        ${users.length > 1
+          ? `<select class="input" id="lockUser">${users.map(u => `<option value="${esc(u.username)}">${esc(u.displayName)} (${esc(u.username)})</option>`).join('')}</select>`
+          : `<input class="input" id="lockUser" value="${esc(defUser)}">`}
+      </div>
+      <div class="field"><label>Mật khẩu</label><input class="input" id="lockPass" type="password" placeholder="Nhập mật khẩu để mở khóa"></div>
+      <div id="lockErr" class="xs" style="color:var(--bad);min-height:18px;margin-bottom:8px"></div>
+      <button class="btn primary" style="width:100%" data-act="loginPass">${icon('lock')} Đăng nhập</button>
+
+      <div style="margin-top:14px">
+        <button class="btn sm ghost" data-act="toggleLockImport">Nhập mã cấp tài khoản mới</button>
+        ${UI.lockImportOpen ? `<div class="row" style="margin-top:8px"><input class="input" style="flex:1" id="lockToken" placeholder="Dán mã DLKT-ACC:..."><button class="btn sm" data-act="importTokenLock">Nhập</button></div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  /* ---------------- Gắn hiệu ứng tương tác (Liquid Bar, 3D Cover Flow, Parallax) ---------------- */
+  function bindInteractiveEffects() {
+    // 02/10 Liquid underline positioning
+    const strip = document.getElementById('liquidStrip');
+    const bar = document.getElementById('liquidBar');
+    if (strip && bar) {
+      const active = strip.querySelector('.cat-tile.active');
+      if (active) {
+        bar.style.left = (active.offsetLeft + 14) + 'px';
+        bar.style.width = Math.max(24, active.offsetWidth - 28) + 'px';
+      }
+    }
+    // 03/10 3D Cover Flow scroll tilt (mobile)
+    const cf = document.getElementById('cfTrack');
+    if (cf && window.innerWidth <= 900) {
+      const updateCF = () => {
+        const mid = cf.scrollLeft + cf.clientWidth / 2;
+        cf.querySelectorAll('.cf-card').forEach(card => {
+          const cMid = card.offsetLeft + card.offsetWidth / 2;
+          const delta = (cMid - mid) / cf.clientWidth;
+          const rot = Math.max(-18, Math.min(18, -delta * 20));
+          const sc = Math.max(0.92, 1 - Math.abs(delta) * 0.1);
+          card.style.transform = `perspective(900px) rotateY(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
+        });
+      };
+      cf.addEventListener('scroll', updateCF, { passive: true });
+      updateCF();
+    }
+    // 10/10 Parallax strip
+    const px = document.getElementById('parallaxTrack');
+    if (px) {
+      const updatePX = () => {
+        const mid = px.scrollLeft + px.clientWidth / 2;
+        px.querySelectorAll('.p-card').forEach(card => {
+          const bg = card.querySelector('.p-bg');
+          if (!bg) return;
+          const delta = ((card.offsetLeft + card.offsetWidth / 2) - mid) / px.clientWidth;
+          bg.style.transform = `translateX(${(-delta * 18).toFixed(1)}px)`;
+        });
+      };
+      px.addEventListener('scroll', updatePX, { passive: true });
+      updatePX();
+    }
   }
 
   /* ---------------- Render chính ---------------- */
@@ -586,40 +1014,245 @@
     let t = S.theme;
     if (t === 'auto') { const h = vnNow().h; t = h >= 6 && h < 18 ? 'light' : 'dark'; }
     document.body.dataset.theme = t;
+    document.body.classList.toggle('privacy-on', !!Auth.state.privacyMode);
     const meta = document.querySelector('meta[name=theme-color]');
-    if (meta) meta.content = t === 'dark' ? '#10181c' : '#e9f1f3';
-  }
-  function render() {
-    applyTheme();
-    const view = document.getElementById('view');
-    const map = { today: renderToday, family: renderFamily, cast: renderCast, fengshui: renderFengShui, journal: renderJournal };
-    try { view.innerHTML = map[UI.tab](); }
-    catch (err) { console.error(err); view.innerHTML = `<section class="glass card">${alertBox('high', 'Lỗi hiển thị: ' + esc(err.message))}</section>`; }
-    document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === UI.tab));
-    const imp = document.getElementById('importFile');
-    if (imp) imp.addEventListener('change', importJSON);
-  }
-  function go(tab) {
-    UI.tab = tab; const v = document.getElementById('view');
-    v.classList.add('animate'); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => v.classList.remove('animate'), 400);
+    if (meta) meta.content = t === 'dark' ? '#0e1b24' : '#dceaf4';
+    const sideU = document.getElementById('sideUserLabel');
+    const u = Auth.currentUser();
+    if (sideU && u) sideU.textContent = `${u.displayName} · ${u.role === 'admin' ? 'Quản trị' : 'Thành viên'}`;
   }
 
-  /* ---------------- Sự kiện ---------------- */
-  document.addEventListener('click', ev => {
+  function render() {
+    applyTheme();
+    renderLockScreen();
+    if (Auth.isLocked()) return;
+    const view = document.getElementById('view');
+    const map = { today: renderToday, family: renderFamily, cast: renderCast, fengshui: renderFengShui, journal: renderJournal, admin: renderAdmin };
+    try { view.innerHTML = (map[UI.tab] || renderToday)(); }
+    catch (err) { console.error(err); view.innerHTML = `<section class="glass card">${alertBox('high', 'Lỗi hiển thị: ' + esc(err.message))}</section>`; }
+    document.querySelectorAll('.sidebar [data-tab], .tabbar [data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === UI.tab));
+    const imp = document.getElementById('importFile');
+    if (imp) imp.addEventListener('change', importJSON);
+    renderSearchModal();
+    requestAnimationFrame(bindInteractiveEffects);
+  }
+
+  function go(tab) {
+    UI.tab = tab;
+    const v = document.getElementById('view');
+    v.classList.add('animate');
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => v.classList.remove('animate'), 420);
+  }
+
+  function reloadUserDataAndRender() {
+    S = loadStore();
+    invalidate();
+    UI.draft = null;
+    render();
+  }
+
+  /* ---------------- Sự kiện Toàn Cục ---------------- */
+  document.addEventListener('keydown', ev => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+      ev.preventDefault();
+      if (!Auth.isLocked()) { UI.searchOpen = !UI.searchOpen; renderSearchModal(); }
+    } else if (ev.key === 'Escape' && UI.searchOpen) {
+      UI.searchOpen = false; renderSearchModal();
+    } else if (ev.key === 'Enter' && Auth.isLocked() && document.activeElement && document.activeElement.id === 'lockPass') {
+      const btn = document.querySelector('[data-act="loginPass"]');
+      if (btn) btn.click();
+    }
+  });
+
+  document.addEventListener('click', async ev => {
+    // Đóng Glass Search khi bấm ra nền ngoài
+    if (ev.target && ev.target.id === 'glassSearch') { UI.searchOpen = false; renderSearchModal(); return; }
+
     const tabBtn = ev.target.closest('[data-tab]');
-    if (tabBtn) { go(tabBtn.dataset.tab); return; }
+    if (tabBtn && !Auth.isLocked()) { go(tabBtn.dataset.tab); return; }
     const t = ev.target.closest('[data-act]');
     if (!t) return;
     const a = t.dataset.act;
+
     switch (a) {
+      /* Bảo mật & Face ID */
+      case 'togglePrivacy': {
+        const next = !Auth.state.privacyMode;
+        Auth.updateSecurity({ privacyMode: next });
+        t.classList.add('pop');
+        spawnBurst(t, '#ff385c');
+        setTimeout(() => t.classList.remove('pop'), 650);
+        applyTheme();
+        toast(next ? 'Đã bật Chế độ Riêng tư (ẩn tên & nhật ký)' : 'Đã tắt Chế độ Riêng tư');
+        break;
+      }
+      case 'togglePrivacyChk':
+        Auth.updateSecurity({ privacyMode: !!t.checked });
+        applyTheme();
+        break;
+      case 'toggleRequireLock':
+        Auth.updateSecurity({ requireLock: !!t.checked });
+        toast(t.checked ? 'Đã bật khóa khi mở ứng dụng' : 'Đã tắt khóa khi mở ứng dụng');
+        break;
+      case 'lockNow':
+        if (!Auth.state.initialized) { go('admin'); toast('Hãy tạo tài khoản Quản trị trước khi khóa'); break; }
+        Auth.updateSecurity({ requireLock: true });
+        Auth.lockNow('Khóa thủ công');
+        render();
+        break;
+      case 'setupAdmin': {
+        const u = document.getElementById('initUser').value;
+        const n = document.getElementById('initName').value;
+        const p = document.getElementById('initPass').value;
+        const lk = document.getElementById('initLock').checked;
+        try {
+          await morphBtn(t, () => Auth.setupAdmin(u, n, p, lk), 'Đã khởi tạo');
+          toast('Đã tạo Quản trị viên thành công');
+          setTimeout(() => reloadUserDataAndRender(), 450);
+        } catch (err) { toast(err.message); }
+        break;
+      }
+      case 'loginPass': {
+        const u = document.getElementById('lockUser').value;
+        const p = document.getElementById('lockPass').value;
+        const errEl = document.getElementById('lockErr');
+        try {
+          await morphBtn(t, () => Auth.loginPassword(u, p), 'Mở khóa');
+          reloadUserDataAndRender();
+          toast('Đăng nhập thành công');
+        } catch (err) { if (errEl) errEl.textContent = err.message; }
+        break;
+      }
+      case 'loginFaceId': {
+        const sel = document.getElementById('lockUser');
+        const errEl = document.getElementById('lockErr');
+        try {
+          await Auth.loginFaceID(sel ? sel.value : null);
+          reloadUserDataAndRender();
+          toast('Mở khóa Face ID thành công');
+        } catch (err) { if (errEl) errEl.textContent = err.message; }
+        break;
+      }
+      case 'regFaceId': {
+        const cur = Auth.currentUser();
+        try {
+          await morphBtn(t, () => Auth.registerFaceID(cur.username), 'Đã bật Face ID');
+          spawnBurst(t, '#10b981');
+          toast('Đã kích hoạt đăng nhập Face ID / Touch ID');
+          setTimeout(render, 600);
+        } catch (err) { toast(err.message); }
+        break;
+      }
+      case 'offFaceId': {
+        const cur = Auth.currentUser();
+        Auth.disableFaceID(cur.username);
+        toast('Đã tắt Face ID trên thiết bị này');
+        render();
+        break;
+      }
+      case 'changeMyPass': {
+        const cur = Auth.currentUser();
+        const oldP = document.getElementById('cpOld').value;
+        const newP = document.getElementById('cpNew').value;
+        try {
+          await morphBtn(t, () => Auth.changePassword(cur.username, newP, oldP), 'Đã đổi MK');
+          toast('Đã cập nhật mật khẩu mới');
+          setTimeout(render, 500);
+        } catch (err) { toast(err.message); }
+        break;
+      }
+      case 'createAcc': {
+        const username = document.getElementById('newU').value;
+        const displayName = document.getElementById('newN').value;
+        const password = document.getElementById('newP').value;
+        const role = document.getElementById('newR').value;
+        try {
+          await morphBtn(t, () => Auth.createAccount({ username, displayName, password, role }), 'Đã cấp TK');
+          spawnBurst(t, '#10b981');
+          toast(`Đã cấp tài khoản: ${username}`);
+          setTimeout(render, 500);
+        } catch (err) { toast(err.message); }
+        break;
+      }
+      case 'exportAcc': {
+        try {
+          const tok = Auth.exportAccountToken(t.dataset.u);
+          if (navigator.clipboard) await navigator.clipboard.writeText(tok);
+          toast('Đã sao chép mã kích hoạt tài khoản');
+        } catch (err) { toast(err.message); }
+        break;
+      }
+      case 'resetAccPass': {
+        const np = prompt(`Nhập mật khẩu mới cho tài khoản "${t.dataset.u}" (tối thiểu 4 ký tự):`);
+        if (!np) break;
+        try { await Auth.changePassword(t.dataset.u, np, null); toast('Đã đặt lại mật khẩu'); render(); }
+        catch (err) { toast(err.message); }
+        break;
+      }
+      case 'toggleAcc':
+        try { const act = Auth.toggleAccountActive(t.dataset.u); toast(act ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản'); render(); }
+        catch (err) { toast(err.message); }
+        break;
+      case 'delAcc':
+        if (confirm(`Xóa tài khoản "${t.dataset.u}" và dữ liệu cục bộ của tài khoản này?`)) {
+          try { Auth.deleteAccount(t.dataset.u); toast('Đã xóa tài khoản'); render(); } catch (err) { toast(err.message); }
+        }
+        break;
+      case 'toggleLockImport': UI.lockImportOpen = !UI.lockImportOpen; renderLockScreen(); break;
+      case 'importTokenInit': case 'importTokenLock': {
+        const el = document.getElementById(a === 'importTokenInit' ? 'impTokenInit' : 'lockToken');
+        try {
+          const rec = Auth.importAccountToken(el ? el.value : '');
+          toast(`Đã kích hoạt tài khoản ${rec.username}. Hãy đăng nhập.`);
+          UI.lockImportOpen = false;
+          render();
+        } catch (err) { toast(err.message); }
+        break;
+      }
+
+      /* 07/10 Glass Search */
+      case 'openSearch': UI.searchOpen = true; renderSearchModal(); break;
+      case 'closeSearch': UI.searchOpen = false; renderSearchModal(); break;
+      case 'searchFilter': UI.searchFilter = t.dataset.f; renderSearchModal(); break;
+      case 'pickSearch': UI.searchOpen = false; UI.date = t.dataset.val; UI.calMonth = null; go('today'); break;
+      case 'openCastSearch': UI.searchOpen = false; UI.viewCast = S.casts.find(c => c.id === t.dataset.val) || null; go('cast'); break;
+      case 'goFamilySearch': UI.searchOpen = false; go('family'); break;
+
+      /* Tiện ích mới */
+      case 'favDay': {
+        S.favDays = S.favDays || {};
+        S.favDays[UI.date] = !S.favDays[UI.date];
+        save();
+        if (S.favDays[UI.date]) spawnBurst(t, '#ff385c');
+        render();
+        toast(S.favDays[UI.date] ? 'Đã đánh dấu ngày yêu thích' : 'Đã bỏ đánh dấu');
+        break;
+      }
+      case 'copySummary': {
+        const { day, rep } = dayContext(UI.date);
+        const chu = rep.scored[0];
+        const summary = `Dịch Lý & Khí Trường (${UI.date.split('-').reverse().join('/')})\n`
+          + `• Âm lịch: ${day.lunar.day}/${day.lunar.month} năm ${day.year.name} (${day.day.name} - ${day.day.napAm})\n`
+          + `• ${day.thanTruc.hoangDao ? 'Hoàng đạo' : 'Hắc đạo'} (${day.thanTruc.name}) · Trực ${day.kien.name}\n`
+          + `• Khí trường: ${chu.score}/100 (${scoreWord(chu.score)}) · Gia đạo: ${rep.family}/100\n`
+          + `• Hỷ Thần: ${day.hyThan} · Tài Thần: ${day.taiThan}`;
+        try {
+          await morphBtn(t, async () => { if (navigator.clipboard) await navigator.clipboard.writeText(summary); }, 'Đã sao chép');
+          toast('Đã sao chép tóm tắt ngày để dán Zalo/Ghi chú');
+        } catch (err) { toast('Không thể sao chép tự động'); }
+        break;
+      }
+
+      /* Các tác vụ gốc từ v1 (giữ nguyên 100%) */
       case 'theme': S.theme = { auto: 'light', light: 'dark', dark: 'auto' }[S.theme]; save(); render(); toast('Giao diện: ' + themeName()); break;
       case 'day': UI.date = shiftISO(UI.date, +t.dataset.d); UI.calMonth = null; render(); break;
       case 'today': UI.date = todayISO(); UI.calMonth = null; render(); break;
-      case 'pick': UI.date = t.dataset.iso; UI.calMonth = null; if (UI.tab === 'journal') { render(); } else render(); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+      case 'pick': UI.date = t.dataset.iso; UI.calMonth = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'cal': { const [sy, sm] = parseISO(UI.date); const cm = UI.calMonth || { y: sy, m: sm }; let m = cm.m + +t.dataset.d, y = cm.y; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } UI.calMonth = { y, m }; render(); break; }
-      case 'check': { const c = S.checks[UI.date] = S.checks[UI.date] || {}; c[t.dataset.id] = !c[t.dataset.id]; save(); render(); break; }
-      case 'actCheck': { const c = S.actions[UI.date] = S.actions[UI.date] || {}; c[t.dataset.id] = !c[t.dataset.id]; save(); render(); break; }
+      case 'check': { const c = S.checks[UI.date] = S.checks[UI.date] || {}; c[t.dataset.id] = !c[t.dataset.id]; if (c[t.dataset.id]) spawnBurst(t.querySelector('.box') || t, '#10b981'); save(); render(); break; }
+      case 'actCheck': { const c = S.actions[UI.date] = S.actions[UI.date] || {}; c[t.dataset.id] = !c[t.dataset.id]; if (c[t.dataset.id]) spawnBurst(t.querySelector('.box') || t, '#10b981'); save(); render(); break; }
       case 'actGroup': UI.actGroup = t.dataset.g; render(); break;
       case 'wx': loadWeather(true); toast('Đang cập nhật thời tiết…'); break;
       case 'convert': {
@@ -629,7 +1262,7 @@
         const r = L.lunar2solar(d, m, y, lp);
         if (!r) { out.textContent = `Năm ${y} không có tháng ${m} nhuận.`; break; }
         const back = L.solar2lunar(r.day, r.month, r.year);
-        if (back.day !== d || back.month !== m) { out.textContent = `Tháng ${m}${lp ? ' nhuận' : ''} năm ${y} không có ngày ${d} (tháng thiếu chỉ có 29 ngày).`; break; }
+        if (back.day !== d || back.month !== m) { out.textContent = `Tháng ${m}${lp ? ' nhuận' : ''} năm ${y} không có ngày ${d}.`; break; }
         const iso = toISO(r.year, r.month, r.day);
         out.innerHTML = `Âm lịch ${d}/${m}${lp ? ' (nhuận)' : ''}/${y} = <b>Dương lịch ${pad(r.day)}/${pad(r.month)}/${r.year}</b> (${WEEKDAY[new Date(r.year, r.month - 1, r.day).getDay()]}) <button class="btn sm" data-act="pick" data-iso="${iso}">Xem ngày này</button>`;
         break;
@@ -655,18 +1288,31 @@
         break;
       }
       case 'coinReset': UI.coins = []; UI.lastCoins = null; render(); break;
-      case 'saveCast': if (UI.cast && !S.casts.some(c => c.id === UI.cast.id)) { S.casts.push(UI.cast); if (S.casts.length > 200) S.casts.shift(); save(); toast('Đã lưu quẻ vào sổ'); render(); } break;
+      case 'saveCast':
+        if (UI.cast && !S.casts.some(c => c.id === UI.cast.id)) {
+          await morphBtn(t, async () => { S.casts.push(UI.cast); if (S.casts.length > 200) S.casts.shift(); save(); }, 'Đã lưu quẻ');
+          spawnBurst(t, '#10b981');
+          toast('Đã lưu quẻ vào sổ');
+          setTimeout(render, 500);
+        }
+        break;
       case 'viewCast': UI.viewCast = S.casts.find(c => c.id === t.dataset.id) || null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'closeView': UI.viewCast = null; render(); break;
       case 'delCast': if (confirm('Xóa quẻ này?')) { S.casts = S.casts.filter(c => c.id !== t.dataset.id); save(); render(); } break;
       case 'north': UI.northUp = t.dataset.v === '1'; render(); break;
       case 'setDeg': S.space[t.dataset.k] = +t.dataset.v; save(); render(); break;
-      case 'star': UI.draft[t.dataset.f] = +t.dataset.v; render(); break;
+      case 'star': UI.draft[t.dataset.f] = +t.dataset.v; spawnBurst(t, '#f59e0b'); render(); break;
       case 'saveJournal': {
         if (!UI.draft.mood || !UI.draft.energy) { toast('Hãy chọn số sao cho tâm trạng và năng lượng'); break; }
         const { day, rep } = dayContext(UI.date);
-        S.journal[UI.date] = { mood: UI.draft.mood, energy: UI.draft.energy, note: UI.draft.note.trim(), pred: rep.scored[0].score, fam: rep.family, tt: rep.scored[0].thapThan, kien: day.kien.name, dayName: day.day.name, ts: Date.now() };
-        save(); toast('Đã lưu nhật ký'); render(); break;
+        await morphBtn(t, async () => {
+          S.journal[UI.date] = { mood: UI.draft.mood, energy: UI.draft.energy, note: UI.draft.note.trim(), pred: rep.scored[0].score, fam: rep.family, tt: rep.scored[0].thapThan, kien: day.kien.name, dayName: day.day.name, ts: Date.now() };
+          save();
+        }, 'Đã lưu');
+        spawnBurst(t, '#10b981');
+        toast('Đã lưu nhật ký');
+        setTimeout(render, 500);
+        break;
       }
       case 'delJournal': if (confirm('Xóa nhật ký ngày này?')) { delete S.journal[t.dataset.iso]; UI.draft = null; save(); render(); } break;
       case 'export': {
@@ -675,9 +1321,15 @@
         link.href = url; link.download = `dich-ly-khi-truong-${todayISO()}.json`; document.body.appendChild(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Đã xuất file JSON'); break;
       }
-      case 'reset': if (confirm('Xóa TOÀN BỘ dữ liệu (nhật ký, quẻ, cài đặt) trên thiết bị này? Nên xuất JSON sao lưu trước.')) { localStorage.removeItem(STORE); S = structuredClone(DEFAULT); invalidate(); UI.draft = null; render(); toast('Đã khôi phục mặc định'); } break;
+      case 'reset':
+        if (confirm('Xóa TOÀN BỘ dữ liệu của tài khoản hiện tại trên thiết bị này?')) {
+          localStorage.removeItem(Auth.getUserStoreKey());
+          S = structuredClone(DEFAULT); invalidate(); UI.draft = null; render(); toast('Đã khôi phục mặc định');
+        }
+        break;
     }
   });
+
   function importJSON(ev) {
     const f = ev.target.files[0]; if (!f) return;
     const rd = new FileReader();
@@ -697,17 +1349,21 @@
     };
     rd.readAsText(f);
   }
+
   document.addEventListener('input', ev => {
     const t = ev.target;
+    if (t.id === 'searchInput') { UI.searchQuery = t.value; renderSearchModal(); return; }
     if (t.dataset.bind === 'question') UI.question = t.value;
     else if (t.dataset.bind === 'numA') UI.numA = t.value;
     else if (t.dataset.bind === 'numB') UI.numB = t.value;
     else if (t.dataset.bind === 'note' && UI.draft) UI.draft.note = t.value;
     else if (t.dataset.sf && t.type === 'range') { S.space[t.dataset.sf] = +t.value; save(); const lbl = t.previousElementSibling; if (lbl) lbl.innerHTML = `${lbl.textContent.split(':')[0]}: <b>${t.value}°</b> – ${D.DIRS8[D.degToDir8(+t.value)]} (sơn ${D.degToSon(+t.value)})`; }
   });
+
   document.addEventListener('change', ev => {
     const t = ev.target;
     if (t.dataset.bind === 'date' && t.value) { UI.date = t.value; UI.calMonth = null; render(); }
+    else if (t.dataset.bind === 'autoLockMin') { Auth.updateSecurity({ autoLockMin: +t.value }); toast('Đã lưu thời gian tự động khóa'); }
     else if (t.dataset.sf) { let v = Math.round(+t.value) % 360; if (v < 0) v += 360; S.space[t.dataset.sf] = v; save(); render(); }
     else if (t.dataset.sfi) { S.space[t.dataset.sfi] = +t.value; save(); render(); }
     else if (t.dataset.mf) {
@@ -724,17 +1380,20 @@
   });
 
   /* ---------------- Khởi động ---------------- */
+  Auth.isBiometricAvailable().then(ok => { UI.bioAvailable = ok; if (UI.tab === 'admin') render(); });
+  Auth.startAutoLockWatcher(() => { render(); toast('Ứng dụng đã tự động khóa để bảo mật'); });
   render();
   loadWeather(false);
-  // tự làm mới khi qua ngày / mỗi 10 phút (cập nhật giờ hiện tại)
+
   let lastToday = todayISO();
   setInterval(() => {
     const t = todayISO();
     if (t !== lastToday) { if (UI.date === lastToday) UI.date = t; lastToday = t; }
     const active = document.activeElement;
-    if (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) render();
+    if (!Auth.isLocked() && (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) render();
     loadWeather(false);
   }, 600000);
+
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* bỏ qua */ });
   }
