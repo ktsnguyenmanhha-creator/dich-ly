@@ -45,7 +45,7 @@
   function shiftISO(iso, days) { const [y, m, d] = parseISO(iso); const [dd, mm, yy] = L.jdToDate(L.jdFromDate(d, m, y) + days); return toISO(yy, mm, dd); }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hash = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
-  const firstName = n => String(n || 'U').trim().split(/\s+/).slice(-1)[0] || 'U';
+  const firstName = n => { const s = String(n || 'U').trim(); if (/^chủ hộ$/i.test(s)) return 'Chủ hộ'; return s.split(/\s+/).slice(-1)[0] || 'U'; };
   const scoreColor = s => s >= 75 ? 'var(--good)' : s >= 55 ? 'var(--accent)' : s >= 40 ? 'var(--mid)' : 'var(--bad)';
   const scoreWord = s => s >= 80 ? 'Rất vượng' : s >= 68 ? 'Thuận' : s >= 55 ? 'Bình ổn' : s >= 40 ? 'Cần điều hòa' : 'Suy – nên thủ';
   const rand = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
@@ -256,7 +256,7 @@
   }
 
   function pageHead(title, right = '') {
-    return `${topShell()}<div class="page-title"><h1>${title}</h1><div class="row">${right}</div></div>`;
+    return `${topShell()}<div class="page-title"><h1>${title}</h1>${right ? `<div class="row date-bar">${right}</div>` : ''}</div>`;
   }
   function dateNav() {
     const isToday = UI.date === todayISO();
@@ -335,9 +335,9 @@
     const chu = rep.scored[0], vo = rep.scored[1];
     const isFav = !!(S.favDays && S.favDays[UI.date]);
 
-    let html = pageHead('Hôm Nay', dateNav() + `<button class="btn sm" data-act="copySummary">${icon('copy')} Chia sẻ</button>`);
+    let html = pageHead('Hôm Nay', dateNav() + `<button class="btn icon sm" data-act="copySummary" title="Sao chép tóm tắt ngày" aria-label="Chia sẻ">${icon('copy')}</button>`);
     if (S.members.length === 1 && S.members[0].placeholder) {
-      html += `<section class="glass card fade-in">${alertBox('info', '<b>Đang dùng hồ sơ mẫu.</b> Dữ liệu gia đình lưu cục bộ trên máy. Hãy nhập hồ sơ: <button class="btn sm primary" data-tab="family">Nhập ở Gia Đạo</button> hoặc <button class="btn sm" data-tab="admin">Bật khóa Face ID</button>')}</section>`;
+      html += `<section class="glass card fade-in">${alertBox('info', '<div><b>Đang dùng hồ sơ mẫu.</b> Dữ liệu gia đình lưu cục bộ trên thiết bị này.</div><div class="row" style="margin-top:8px;gap:8px"><button class="btn sm primary" data-tab="family">Nhập hồ sơ Gia Đạo</button><button class="btn sm" data-tab="admin">Bật khóa Face ID</button></div>')}</section>`;
     }
 
     // 03/10 3D Cover Flow Highlights
