@@ -47,13 +47,17 @@ html, body { margin: 0; min-height: 100%; }
 body {
   font-family: var(--font); color: var(--text); font-size: 15px; line-height: 1.5;
   background: var(--bg2);
+  transition: background-color .5s ease, color .25s ease;
+  font-variant-numeric: tabular-nums;
+  overflow-x: hidden;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--bg2);
   background-image:
     radial-gradient(1200px 760px at 8% -10%, var(--bg1), transparent 62%),
     radial-gradient(960px 720px at 96% 18%, var(--bg3), transparent 60%),
     radial-gradient(860px 640px at 26% 108%, var(--bg1), transparent 62%);
-  background-attachment: fixed;
-  transition: background-color .5s ease, color .25s ease;
-  font-variant-numeric: tabular-nums;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 b { font-weight: 650; }
@@ -104,29 +108,32 @@ body.privacy-on .priv { filter: blur(7px); user-select: none; transition: filter
 /* ---- 08/10 Animated Floating Tab Bar (Mobile) ---- */
 @media (max-width: 900px) {
   .sidebar { display: none; }
-  .main { padding: calc(12px + var(--safe-t)) 14px calc(106px + var(--safe-b)); }
+  .main { padding: calc(18px + var(--safe-t)) 14px calc(98px + var(--safe-b)); }
   .tabbar {
-    display: flex; align-items: center; position: fixed; left: 12px; right: 12px; bottom: calc(10px + var(--safe-b)); z-index: 60;
-    justify-content: space-around; padding: 6px 8px; border-radius: 28px;
-    background: var(--glass-2); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
-    border: 1px solid var(--glass-border); box-shadow: 0 14px 36px rgba(15, 30, 45, .16);
+    display: flex; align-items: center; position: fixed; left: 10px; right: 10px; bottom: max(8px, var(--safe-b)); z-index: 60;
+    justify-content: space-between; padding: 5px 6px; border-radius: 26px;
+    background: var(--glass-2); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--glass-border); box-shadow: 0 12px 32px rgba(15, 30, 45, .15);
+    transform: translateZ(0); -webkit-transform: translateZ(0);
   }
   .tabbar button {
-    flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 10.5px; font-weight: 600; padding: 6px 2px; border-radius: 18px; color: var(--text-3); cursor: pointer;
+    flex: 1; min-width: 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10px; font-weight: 600; line-height: 1.1; white-space: nowrap; padding: 6px 2px; border-radius: 18px; color: var(--text-3); cursor: pointer;
     transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), color .2s;
   }
-  .tabbar button svg { width: 22px; height: 22px; }
-  .tabbar button.active { color: var(--coral); transform: translateY(-2px); }
-  .tabbar button.tab-center { flex: 0 0 auto; padding: 0 6px; margin-top: -22px; }
+  .tabbar button svg { width: 20px; height: 20px; flex: none; }
+  .tabbar button.active { color: var(--coral); transform: translateY(-1px); }
+  .tabbar button.tab-center { flex: 0 0 auto; padding: 0 4px; margin-top: -12px; }
   .tabbar .center-orb {
-    width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+    width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: #fff;
     background: linear-gradient(135deg, #ff385c, #ff637d);
-    box-shadow: 0 10px 24px var(--coral-glow), inset 0 1px 2px rgba(255, 255, 255, .45);
+    box-shadow: 0 8px 20px var(--coral-glow), inset 0 1px 2px rgba(255, 255, 255, .45);
     transition: transform .25s cubic-bezier(.34, 1.56, .64, 1);
   }
   .tabbar button.tab-center:active .center-orb { transform: scale(.92); }
-  .tabbar button.tab-center.active .center-orb { transform: scale(1.06); }
+  .tabbar button.tab-center.active .center-orb { transform: scale(1.05); }
+  .date-bar { flex-wrap: nowrap !important; width: 100%; justify-content: space-between; gap: 6px !important; }
+  .date-bar input[type="date"] { flex: 1; min-width: 0; font-size: 13.5px; text-align: center; }
 }
 
 /* ---- Top Bar + 09/10 Floating Sky Lantern Easter Egg + Search Pill ---- */
@@ -249,8 +256,9 @@ body.privacy-on .priv { filter: blur(7px); user-select: none; transition: filter
 .cf-val { font-size: 26px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
 .cf-sub { font-size: 12px; opacity: .88; margin-top: 3px; }
 .cf-pill {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 5px 5px 11px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 5px 5px 12px; border-radius: 999px;
   background: var(--glass-dark); color: #fff; font-size: 12px; font-weight: 650; border: 0; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
 }
 .cf-pill .go { width: 24px; height: 24px; border-radius: 50%; background: var(--coral); display: grid; place-items: center; }
 
